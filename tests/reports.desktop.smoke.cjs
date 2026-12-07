@@ -71,7 +71,7 @@ test('offline Reports screen exports actual Arabic A4 PDF and RTL Excel from SQL
     // Poppler is optional. When installed, verify a real A4 document and actual rendered filtered content.
     const info = spawnSync('pdfinfo', [pdf], { encoding: 'utf8' });
     if (info.status === 0) assert.match(info.stdout, /Page size:\s*59\d.*84\d.*\(A4\)/);
-    const text = spawnSync('pdftotext', ['-raw', pdf, '-'], { encoding: 'utf8' });
+    const text = spawnSync('pdftotext', ['-enc', 'UTF-8', '-raw', pdf, '-'], { encoding: 'utf8' });
     if (text.status === 0) {
       assert.match(text.stdout.replace(/[\u200e\u200f\u202a-\u202e\s]/gu, ''), /REPORT-WORKING/);
       assert.match(text.stdout, /[\u0600-\u06ff]/u);
