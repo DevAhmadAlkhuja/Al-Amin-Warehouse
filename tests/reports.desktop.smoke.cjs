@@ -88,6 +88,6 @@ test('offline Reports screen exports actual Arabic A4 PDF and RTL Excel from SQL
     assert.equal(parsed.getWorksheet('الملخص').getCell('B5').result, 4);
   } finally {
     try { await desktop?.close(); }
-    finally { rmSync(profile, { recursive: true, force: true }); }
+    finally { rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 }); }
   }
 });

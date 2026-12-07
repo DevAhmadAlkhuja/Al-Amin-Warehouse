@@ -72,6 +72,6 @@ test('offline room editor and inspector persist data through the installed Elect
     }, locationId);
     await window.getByRole('heading', { name: 'رف مستورد', exact: true }).waitFor();
   } finally {
-    try { await desktop?.close(); } finally { rmSync(profile, { recursive: true, force: true }); }
+    try { await desktop?.close(); } finally { rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 }); }
   }
 });

@@ -157,7 +157,7 @@ test('built desktop window renders RTL and runs inventory workflows offline thro
     try {
       await desktop?.close();
     } finally {
-      rmSync(profile, { recursive: true, force: true });
+      rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
     }
   }
 });

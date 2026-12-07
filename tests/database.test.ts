@@ -60,9 +60,11 @@ test('initializes the exact schema, all catalog records and the bundled layout o
 
 test('updates FTS on item changes, aliases, endpoint moves, archives and deletes', (context) => {
   const dir = mkdtempSync(join(tmpdir(), 'inventory-fts-'));
-  context.after(() => rmSync(dir, { recursive: true, force: true }));
   const db = initializeDatabase(dir, seeds);
-  context.after(() => db.close());
+  context.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  });
   const insert = db.prepare('INSERT INTO items (id, inventory_code, item_type, name, notes) VALUES (?, ?, ?, ?, ?)');
   insert.run('one', 'IT-C-١٢', 'cable', 'كَابِـل إضاءة', 'طول ٢ متر');
   insert.run('two', 'IT-D-23', 'device', 'جهاز مكتبي', '');
@@ -94,7 +96,6 @@ test('updates FTS on item changes, aliases, endpoint moves, archives and deletes
 
 test('backfills existing inventory without duplicating FTS records', (context) => {
   const dir = mkdtempSync(join(tmpdir(), 'inventory-existing-'));
-  context.after(() => rmSync(dir, { recursive: true, force: true }));
   const dbPath = join(dir, 'inventory.db');
   const existing = new Database(dbPath);
   existing.exec(seeds.schema);
@@ -103,16 +104,21 @@ test('backfills existing inventory without duplicating FTS records', (context) =
   existing.close();
 
   const db = initializeDatabase(dir, seeds);
-  context.after(() => db.close());
+  context.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  });
   assert.equal(searchItems(db, 'شاشه', 10)[0]?.id, 'old');
   assert.equal(count(db, 'items_fts'), 1);
 });
 
 test('keeps the FTS index consistent when an inventory code is replaced or rolled back', (context) => {
   const dir = mkdtempSync(join(tmpdir(), 'inventory-replace-'));
-  context.after(() => rmSync(dir, { recursive: true, force: true }));
   const db = initializeDatabase(dir, seeds);
-  context.after(() => db.close());
+  context.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  });
   const replace = db.prepare("INSERT OR REPLACE INTO items(id, inventory_code, item_type, name) VALUES (?, 'R-1', 'device', ?)");
   replace.run('old', 'شاشة');
   replace.run('new', 'حاسوب');

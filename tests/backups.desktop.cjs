@@ -67,6 +67,6 @@ test('offline desktop confirms restoration, reloads the snapshot, and retains th
     assert.ok(readdirSync(userData).some(name => name.startsWith('IT-Inventory-Data.before-restore.')));
   } finally {
     await session?.close();
-    rmSync(profile, { recursive: true, force: true });
+    rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
   }
 });
