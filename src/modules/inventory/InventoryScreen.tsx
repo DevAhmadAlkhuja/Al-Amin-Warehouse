@@ -1,25 +1,25 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Cable, ListFilter, MapPin, RotateCcw, Ruler } from 'lucide-react';
+import { Cable, ListFilter, MapPin, Plus, RotateCcw, Ruler } from 'lucide-react';
 import { itemStatuses, itemTypes, type EndpointFilter, type ItemSort } from '../../../shared/inventory';
 import { locationLabel, statusLabels, typeLabels } from '../../inventoryLabels';
 import { useInventoryUi } from '../../inventoryUi';
 import { CableBuilder } from './CableBuilder';
 import { ConnectorPicker } from './ConnectorPicker';
 import { InventoryTable } from './InventoryTable';
+import { useConnectorsById } from './useConnectorsById';
 
 export function InventoryScreen() {
   const filters = useInventoryUi((state) => state.filters);
   const setFilters = useInventoryUi((state) => state.setFilters);
   const setPage = useInventoryUi((state) => state.setPage);
+  const openAdd = useInventoryUi((state) => state.openAdd);
   const reset = useInventoryUi((state) => state.resetFilters);
   const search = useDeferredValue(filters.text);
   const [picker, setPicker] = useState<'a' | 'b' | null>(null);
   const locations = useQuery({ queryKey: ['locations'], queryFn: () => window.api.locations.list() });
-  const connectors = useQuery({ queryKey: ['connectors', ''],
-    queryFn: () => window.api.connectors.search({ text: '', limit: 100 }) });
   const locationsById = useMemo(() => new Map(locations.data?.map(item => [item.id, item])), [locations.data]);
-  const connectorsById = useMemo(() => new Map(connectors.data?.map(item => [item.id, item])), [connectors.data]);
+  const connectorsById = useConnectorsById([filters.a?.id, filters.b?.id]);
   const request = { ...filters, text: search };
   const query = useQuery({ queryKey: ['inventory', request], queryFn: () => window.api.items.list(request) });
   const busy = query.isPending || search !== filters.text;
@@ -50,9 +50,12 @@ export function InventoryScreen() {
           <h1>الجرد والبحث بالكابلات</h1>
           <p>ابحث عن المواد باستخدام شكل الموصل والطول والحالة.</p>
         </div>
-        {hasFilters && <button type="button" className="button secondary-button" onClick={reset}>
-          <RotateCcw size={16} aria-hidden /> مسح الفلاتر
-        </button>}
+        <div className="form-actions">
+          {hasFilters && <button type="button" className="button secondary-button" onClick={reset}>
+            <RotateCcw size={16} aria-hidden /> مسح الفلاتر
+          </button>}
+          <button type="button" className="button primary-button" onClick={openAdd}><Plus size={17} aria-hidden /> إضافة مادة</button>
+        </div>
       </header>
 
       <section className="panel cable-panel" aria-label="البحث بأطراف الكابل">

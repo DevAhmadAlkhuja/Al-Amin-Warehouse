@@ -1,23 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Search, X } from 'lucide-react';
+import { Check, Plus, Search, X } from 'lucide-react';
 import { connectorCategories, type ConnectorSearchHit } from '../../../shared/ipc';
 import type { ConnectorGender, EndpointFilter } from '../../../shared/inventory';
 import { ConnectorIcon } from './CableBuilder';
+import { CustomConnectorForm } from './CustomConnectorForm';
+import { useMedia } from '../../components/itemMedia';
 import { connectorCategoryLabels } from './connectorVisual';
 
 const genders = [
   { id: 'any', label: 'أي جنس' }, { id: 'male', label: 'ذكر' }, { id: 'female', label: 'أنثى' },
 ] as const;
 
-export function ConnectorPicker({ title, value, onSelect, onClose }: {
-  title: string; value: EndpointFilter | null;
+function ConnectorThumbnail({ connector, gender }: { connector: ConnectorSearchHit; gender: ConnectorGender }) {
+  const path = gender === 'female' ? connector.femaleImagePath : gender === 'male' ? connector.maleImagePath
+    : connector.maleImagePath ?? connector.femaleImagePath;
+  const photo = useMedia(path);
+  return photo ? <img src={photo} alt="" /> : <ConnectorIcon connector={connector} />;
+}
+
+export function ConnectorPicker({ title, value, onSelect, onClose, exactGender = false }: {
+  title: string; value: EndpointFilter | null; exactGender?: boolean;
   onSelect: (value: EndpointFilter | null) => void; onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
-  const [gender, setGender] = useState<ConnectorGender>(value?.gender ?? 'any');
+  const [gender, setGender] = useState<ConnectorGender>(value?.gender ?? (exactGender ? 'male' : 'any'));
+  const [adding, setAdding] = useState(false);
   const [category, setCategory] = useState<ConnectorSearchHit['category'] | ''>('');
   const query = useQuery({ queryKey: ['connectors', text],
     queryFn: () => window.api.connectors.search({ text, limit: 100 }) });
@@ -28,14 +38,19 @@ export function ConnectorPicker({ title, value, onSelect, onClose }: {
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
-    search.current?.focus();
-  }, []);
+    if (!adding) search.current?.focus();
+  }, [adding]);
 
   return (
     <dialog ref={dialog} className="connector-dialog" aria-labelledby="connector-title"
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="dialog-content">
+        {adding ? <CustomConnectorForm onBack={() => setAdding(false)} onCreated={connector => {
+          const selected = gender === 'male' && connector.hasMale || gender === 'female' && connector.hasFemale
+            ? gender : !exactGender ? 'any' : connector.hasMale ? 'male' : 'female';
+          onSelect({ id: connector.id, gender: selected });
+        }} /> : <>
         <div className="panel-heading">
           <h2 id="connector-title">{title}</h2>
           <button type="button" className="icon-button" aria-label="إغلاق اختيار الموصل" onClick={onClose}><X size={20} aria-hidden /></button>
@@ -51,7 +66,7 @@ export function ConnectorPicker({ title, value, onSelect, onClose }: {
               {connectorCategories.map((key) => <option key={key} value={key}>{connectorCategoryLabels[key]}</option>)}
             </select></label>
             <div className="segments" role="group" aria-label="جنس الموصل">
-              {genders.map((option) => <button key={option.id} type="button" aria-pressed={gender === option.id}
+              {genders.filter(option => !exactGender || option.id !== 'any').map((option) => <button key={option.id} type="button" aria-pressed={gender === option.id}
                 onClick={() => setGender(option.id)}>{option.label}</button>)}
             </div>
           </div>
@@ -62,13 +77,17 @@ export function ConnectorPicker({ title, value, onSelect, onClose }: {
           {connectors?.length === 0 && <p>لا توجد موصلات مطابقة.</p>}
           {connectors?.map((connector) => <button type="button" className="connector-option" key={connector.id}
             onClick={() => onSelect({ id: connector.id, gender })}>
-            <span className="connector-option-preview"><ConnectorIcon connector={connector} /></span>
+            <span className="connector-option-preview"><ConnectorThumbnail connector={connector} gender={gender} /></span>
             <span className="connector-option-label"><strong>{connector.nameAr}</strong>
               <small>{connectorCategoryLabels[connector.category]}</small></span>
             {value?.id === connector.id && <Check size={17} aria-hidden />}
           </button>)}
         </div>
-        {value && <div className="picker-footer"><button type="button" className="text-button" onClick={() => onSelect(null)}>إزالة الموصل من البحث</button></div>}
+        <div className="picker-footer connector-footer">
+          <button type="button" className="button primary-button" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> إضافة نوع موصل جديد</button>
+          {value && <button type="button" className="text-button" onClick={() => onSelect(null)}>إزالة اختيار الموصل</button>}
+        </div>
+        </>}
       </div>
     </dialog>
   );

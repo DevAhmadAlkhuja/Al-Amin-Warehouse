@@ -5,7 +5,10 @@ import tailwind from '@tailwindcss/vite';
 
 export default defineConfig({
   main: {
-    build: { rollupOptions: { input: resolve('electron/main/index.ts') } },
+    build: {
+      externalizeDeps: { exclude: ['@fontsource-variable/cairo'] },
+      rollupOptions: { input: resolve('electron/main/index.ts') },
+    },
   },
   preload: {
     build: {
@@ -24,9 +27,12 @@ export default defineConfig({
         apply: 'serve',
         transformIndexHtml: (html) =>
           html.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")
-            .replace("connect-src 'none'", "connect-src 'self' ws://127.0.0.1:5173"),
+            .replace("connect-src 'none'", "connect-src 'self' ws://127.0.0.1:5173")
+            .replace("connect-src inventory-ml:", "connect-src inventory-ml: 'self' ws://127.0.0.1:5173"),
       },
     ],
-    build: { rollupOptions: { input: resolve('src/index.html') } },
+    build: { rollupOptions: { input: {
+      index: resolve('src/index.html'), cutout: resolve('src/cutout.html'),
+    } } },
   },
 });

@@ -1,3 +1,4 @@
+import type { ConnectorDraft, ItemDetails, ItemDraft, LabelRequest } from './item-workflows';
 import type { Branding, InventoryLocation, InventoryPage, InventoryRequest, Overview } from './inventory';
 
 export const channels = {
@@ -9,6 +10,14 @@ export const channels = {
   overview: 'overview:read',
   branding: 'branding:read',
   pickLogo: 'branding:pick-logo',
+  getItem: 'items:details',
+  saveItem: 'items:save',
+  createConnector: 'connectors:create',
+  lookupConnectors: 'connectors:lookup',
+  readMedia: 'media:read',
+  cutoutPhoto: 'media:cutout',
+  labelSvg: 'labels:preview',
+  saveLabels: 'labels:save',
 } as const;
 
 export const connectorCategories = [
@@ -54,11 +63,22 @@ export interface ConnectorSearchHit {
 
 export interface InventoryApi {
   app: { status(): Promise<AppStatus> };
-  items: { search(request: SearchRequest): Promise<ItemSearchHit[]>; list(request: InventoryRequest): Promise<InventoryPage> };
+  items: {
+    search(request: SearchRequest): Promise<ItemSearchHit[]>;
+    list(request: InventoryRequest): Promise<InventoryPage>;
+    details(id: string): Promise<ItemDetails | null>;
+    save(draft: ItemDraft): Promise<ItemDetails>;
+  };
   locations: { list(): Promise<InventoryLocation[]> };
   overview: { read(): Promise<Overview> };
   branding: { read(): Promise<Branding>; pickLogo(): Promise<Branding | null> };
-  connectors: { search(request: SearchRequest): Promise<ConnectorSearchHit[]> };
+  connectors: {
+    search(request: SearchRequest): Promise<ConnectorSearchHit[]>;
+    create(draft: ConnectorDraft): Promise<ConnectorSearchHit>;
+    lookup(ids: string[]): Promise<ConnectorSearchHit[]>;
+  };
+  media: { read(path: string): Promise<string | null>; cutout(dataUrl: string): Promise<string> };
+  labels: { preview(id: string): Promise<string>; save(request: LabelRequest): Promise<boolean> };
 }
 
 export function parseSearch(input: unknown): Required<SearchRequest> {

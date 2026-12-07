@@ -1,8 +1,10 @@
 import { dialog, ipcMain, nativeImage, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import type { Database } from 'better-sqlite3';
 import { channels, parseSearch } from '../../../shared/ipc';
-import { getStatus, searchConnectors, searchItems } from '../queries';
+import { getStatus, lookupConnectors, searchConnectors, searchItems } from '../queries';
+import { registerWorkflows } from './register-workflows';
 import { isTrustedFrame } from './trusted-frame';
+import { parseItemId } from '../../../shared/item-workflows';
 import { parseInventoryRequest } from '../../../shared/inventory';
 import { listInventory, listLocations, readOverview } from '../inventory';
 import { checkLogoPng, logoLimit, readBoundedFile, readBranding, saveLogoPng } from '../branding';
@@ -12,6 +14,7 @@ export function registerInventoryIpc(
   getWindow: () => BrowserWindow | null,
   expectedUrl: string,
   dataDirectory: string,
+  cutoutUrl: string,
 ): void {
   function checkSender(event: IpcMainInvokeEvent): void {
     const frame = event.senderFrame;
@@ -24,6 +27,7 @@ export function registerInventoryIpc(
     }
   }
 
+  registerWorkflows(db, dataDirectory, checkSender, getWindow, cutoutUrl);
   ipcMain.handle(channels.status, (event) => {
     checkSender(event);
     return getStatus(db);
@@ -37,6 +41,11 @@ export function registerInventoryIpc(
     checkSender(event);
     const { text, limit } = parseSearch(raw);
     return searchConnectors(db, text, limit);
+  });
+  ipcMain.handle(channels.lookupConnectors, (event, raw: unknown) => {
+    checkSender(event);
+    if (!Array.isArray(raw) || raw.length > 12) throw new Error('طلب الموصلات غير صالح.');
+    return lookupConnectors(db, raw.map(parseItemId));
   });
   ipcMain.handle(channels.listItems, (event, raw: unknown) => {
     checkSender(event);

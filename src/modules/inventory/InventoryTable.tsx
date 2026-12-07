@@ -1,17 +1,23 @@
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, PackageSearch, Repeat2, MoveRight } from 'lucide-react';
 import type { InventoryLocation, InventoryPage, InventoryRequest, InventoryRow, ItemSort } from '../../../shared/inventory';
+import { useInventoryUi } from '../../inventoryUi';
 import { StatusBadge } from '../../components/StatusBadge';
 import { locationLabel, numberFormat, typeLabels } from '../../inventoryLabels';
 
 const sortable = new Set<ItemSort>(['code', 'name', 'length', 'quantity']);
 const count = numberFormat.format;
 
+function ItemTitle({ item }: { item: InventoryRow }) {
+  const openItem = useInventoryUi(state => state.openItem);
+  return <button type="button" className="table-item-link" onClick={() => openItem(item.id)}>{item.name}</button>;
+}
+
 const columns: ColumnDef<InventoryRow>[] = [
   { id: 'code', header: 'رمز الجرد', cell: ({ row }) => <bdi className="inventory-code">{row.original.inventoryCode}</bdi> },
   { id: 'name', header: 'المادة والموصلات', cell: ({ row }) => {
     const item = row.original;
-    return <div className="item-cell"><strong>{item.name}</strong>
+    return <div className="item-cell"><ItemTitle item={item} />
       <small>{typeLabels[item.itemType]}{item.standard && <> · <bdi>{item.standard}</bdi></>}</small>
       {item.ends.length > 0 && <div className="table-connectors">
         {(['A', 'B'] as const).map((side) => {

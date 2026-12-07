@@ -1,11 +1,12 @@
 import { useEffect, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Database, ImagePlus, LayoutDashboard, Search, ShieldCheck, Warehouse } from 'lucide-react';
+import { Database, ImagePlus, LayoutDashboard, PackagePlus, Search, ShieldCheck, Warehouse } from 'lucide-react';
 import { useInventoryUi } from '../inventoryUi';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const view = useInventoryUi((state) => state.view);
   const text = useInventoryUi((state) => state.filters.text);
+  const openAdd = useInventoryUi((state) => state.openAdd);
   const openOverview = useInventoryUi((state) => state.openOverview);
   const openInventory = useInventoryUi((state) => state.openInventory);
   const setFilters = useInventoryUi((state) => state.setFilters);
@@ -28,7 +29,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    openInventory(view === 'overview' ? { text } : undefined);
+    openInventory(view === 'inventory' ? undefined : { text });
   }
 
   return (
@@ -54,8 +55,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button type="button" aria-current={view === 'overview' ? 'page' : undefined} onClick={openOverview}>
             <LayoutDashboard size={19} aria-hidden /> النظرة العامة
           </button>
-          <button type="button" aria-current={view === 'inventory' ? 'page' : undefined} onClick={() => openInventory()}>
+          <button type="button" aria-current={view === 'inventory' || view === 'details' ? 'page' : undefined} onClick={() => openInventory()}>
             <Search size={19} aria-hidden /> الجرد والبحث
+          </button>
+          <button type="button" aria-current={view === 'add' || view === 'edit' ? 'page' : undefined} onClick={openAdd}>
+            <PackagePlus size={19} aria-hidden /> إضافة مادة
           </button>
         </nav>
         <div className="sidebar-footer">
@@ -67,7 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="workspace">
         <header className="topbar">
           <div className="breadcrumb"><span>جرد تقنية المعلومات</span><span aria-hidden>/</span>
-            <strong>{view === 'overview' ? 'النظرة العامة' : 'الجرد والبحث'}</strong>
+            <strong>{{ overview: 'النظرة العامة', inventory: 'الجرد والبحث', add: 'إضافة مادة', edit: 'تعديل المادة', details: 'تفاصيل المادة' }[view]}</strong>
           </div>
           <form onSubmit={search} className="global-search" role="search">
             <button type="submit" className="icon-button" aria-label="البحث في الجرد"><Search size={18} aria-hidden /></button>

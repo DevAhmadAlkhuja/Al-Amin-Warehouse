@@ -1,13 +1,18 @@
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { app, BrowserWindow, dialog, session } from 'electron';
+import { app, BrowserWindow, dialog, protocol, session } from 'electron';
 import type { Database } from 'better-sqlite3';
 import schema from '../../resources/seed/schema.sql?raw';
 import searchMigration from '../../resources/seed/search-v1.sql?raw';
 import connectorCatalog from '../../resources/seed/connectors_42.json?raw';
 import roomLayout from '../../resources/seed/room_layout.json?raw';
 import { initializeDatabase } from './db';
+import { mlProtocol, serveMlAssets } from './ml-assets';
 import { registerInventoryIpc } from './ipc/register';
+
+protocol.registerSchemesAsPrivileged([{
+  scheme: mlProtocol, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+}]);
 
 const title = 'جرد تقنية المعلومات';
 const rendererPath = join(__dirname, '../renderer/index.html');
@@ -17,6 +22,7 @@ const rendererEnvironmentUrl = process.env.ELECTRON_RENDERER_URL;
 const usingDevServer = !app.isPackaged &&
   (rendererEnvironmentUrl === devOrigin || rendererEnvironmentUrl === devUrl);
 const rendererUrl = usingDevServer ? devUrl : pathToFileURL(rendererPath).href;
+const cutoutUrl = new URL('cutout.html', rendererUrl).href;
 
 let mainWindow: BrowserWindow | null = null;
 let db: Database | null = null;
@@ -24,8 +30,17 @@ let exiting = false;
 
 function setupSession(): void {
   const localSession = session.defaultSession;
-  localSession.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
-  localSession.setPermissionCheckHandler(() => false);
+  serveMlAssets(localSession.protocol, app.getAppPath());
+  localSession.setPermissionRequestHandler((contents, permission, respond, details) => {
+    respond(permission === 'media' && contents === mainWindow?.webContents &&
+      contents.mainFrame.url === rendererUrl && details.isMainFrame === true &&
+      'mediaTypes' in details && details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'video');
+  });
+  localSession.setPermissionCheckHandler((contents, permission, _origin, details) =>
+    permission === 'media' && Boolean(contents) && contents === mainWindow?.webContents &&
+    contents?.mainFrame.url === rendererUrl && details.isMainFrame === true &&
+    'mediaType' in details && details.mediaType === 'video');
+  localSession.setDisplayMediaRequestHandler((_request, reply) => reply({}));
   localSession.webRequest.onBeforeRequest(
     { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },
     ({ url }, respond) => {
@@ -104,7 +119,7 @@ if (!app.requestSingleInstanceLock()) {
       schema, searchMigration, connectorCatalog, roomLayout,
     });
     setupSession();
-    registerInventoryIpc(db, () => mainWindow, rendererUrl, dataDirectory);
+    registerInventoryIpc(db, () => mainWindow, rendererUrl, dataDirectory, cutoutUrl);
     await openWindow();
   }).catch(handleStartupError);
 }

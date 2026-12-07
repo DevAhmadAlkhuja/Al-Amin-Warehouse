@@ -1,18 +1,19 @@
 const assert = require('node:assert/strict');
-const { existsSync, mkdtempSync, rmSync, writeFileSync } = require('node:fs');
+const { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { tmpdir } = require('node:os');
 const { join, resolve, relative, isAbsolute } = require('node:path');
 const test = require('node:test');
 const { _electron: electron } = require('playwright');
 
-test('built desktop window renders RTL and reads SQLite through the sandboxed bridge offline', { timeout: 40_000 }, async () => {
+test('built desktop window renders RTL and runs inventory workflows offline through the sandboxed bridge', { timeout: 120_000 }, async () => {
   const profile = mkdtempSync(join(tmpdir(), 'it-inventory-desktop-'));
   let desktop;
+  const camera = process.env.IT_INVENTORY_TEST_CAMERA === '1' ? ['--use-fake-device-for-media-stream'] : [];
   try {
     desktop = await electron.launch({
       executablePath: require('electron'),
-      args: [`--user-data-dir=${profile}`, resolve('.')],
+      args: [`--user-data-dir=${profile}`, ...camera, resolve('.')],
       chromiumSandbox: process.env.IT_INVENTORY_TEST_NO_SANDBOX !== '1',
     });
     const window = await desktop.firstWindow();
@@ -127,6 +128,8 @@ test('built desktop window renders RTL and reads SQLite through the sandboxed br
     await window.getByRole('button', { name: 'النظرة العامة', exact: true }).click();
     await window.getByRole('heading', { name: 'الفحص والصيانة' }).waitFor();
     await window.locator('.inspection-list').getByText('متعطّل', { exact: true }).waitFor();
+    await verifyItemWorkflow(desktop, window, profile);
+    assert.deepEqual(requests.filter((url) => /^(https?|wss?):/i.test(url)), []);
 
   } finally {
     try {
@@ -136,3 +139,108 @@ test('built desktop window renders RTL and reads SQLite through the sandboxed br
     }
   }
 });
+
+async function verifyItemWorkflow(desktop, window, profile) {
+  const name = 'محوّل اختبار الجرد';
+  const connector = 'رأس اختبار محلي';
+  const fixture = join(profile, 'connector.png');
+  const data = await window.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 160;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#ecebdf';
+    context.fillRect(0, 0, 160, 160);
+    context.fillStyle = '#29364a';
+    context.fillRect(36, 36, 88, 88);
+    context.fillStyle = '#b69743';
+    context.fillRect(58, 60, 44, 37);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  writeFileSync(fixture, Buffer.from(data, 'base64'));
+
+  await window.getByRole('navigation').getByRole('button', { name: 'إضافة مادة', exact: true }).click();
+  await window.getByLabel('اسم المادة').fill(name);
+  await window.getByLabel('رمز الجرد').fill('TEST-PHASE-3');
+  await window.getByRole('button', { name: /^محوّل/ }).click();
+  await window.getByLabel('الطول (م)', { exact: true }).fill('2.5');
+  await window.getByLabel('اتجاه الإشارة').selectOption('unidirectional');
+  await window.getByRole('button', { name: 'الطرف الأول', exact: true }).click();
+  await window.getByRole('button', { name: 'إضافة نوع موصل جديد' }).click();
+  await window.getByLabel('اسم الموصل بالعربية').fill(connector);
+  await window.getByRole('checkbox', { name: 'أنثى' }).uncheck();
+  const image = window.getByAltText('صورة وجه الموصل الذكر');
+  if (process.env.IT_INVENTORY_TEST_CAMERA === '1') {
+    await window.getByRole('button', { name: 'الكاميرا', exact: true }).click();
+    await window.getByRole('button', { name: 'التقاط الصورة' }).click();
+    await image.waitFor();
+  }
+  await window.getByLabel('صورة وجه الموصل الذكر').setInputFiles(fixture);
+  await window.getByText('جارٍ تجهيز الصورة…').waitFor({ state: 'hidden' });
+  await image.waitFor();
+  if (process.env.IT_INVENTORY_TEST_CUTOUT === '1') {
+    const original = await image.getAttribute('src');
+    await window.getByRole('button', { name: 'إزالة الخلفية' }).click();
+    await window.getByText('جارٍ فصل الخلفية محلياً…').waitFor();
+    await window.getByText('جارٍ فصل الخلفية محلياً…').waitFor({ state: 'hidden', timeout: 85_000 });
+    const error = await window.getByRole('alert').allTextContents();
+    assert.ok(await image.getAttribute('src') !== original, error.join(' / '));
+    const hasTransparency = await image.evaluate(async element => {
+      await element.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = element.naturalWidth;
+      canvas.height = element.naturalHeight;
+      const context = canvas.getContext('2d');
+      context.drawImage(element, 0, 0);
+      return context.getImageData(0, 0, 1, 1).data[3] < 128;
+    });
+    assert.equal(hasTransparency, true);
+  }
+  await window.getByRole('button', { name: 'حفظ وإضافة إلى المكتبة' }).click();
+  const firstEnd = window.locator('.end-editor-card').filter({ hasText: connector });
+  await firstEnd.waitFor();
+  await firstEnd.getByLabel('عدد الرؤوس').fill('3');
+  await firstEnd.getByRole('button', { name: 'صورة مقرّبة للطرف' }).click();
+  await firstEnd.getByLabel('صورة مقرّبة للطرف').setInputFiles(fixture);
+  await firstEnd.getByAltText('صورة مقرّبة للطرف').waitFor();
+  await window.getByRole('button', { name: 'الطرف الثاني', exact: true }).click();
+  await window.getByRole('searchbox', { name: 'ابحث عن موصل' }).fill('HDMI');
+  await window.getByRole('button', { name: /^HDMI قياسي/ }).click();
+  await window.getByRole('button', { name: 'حفظ المادة' }).click();
+  await window.getByRole('heading', { name, exact: true }).waitFor();
+
+  await window.getByRole('button', { name: /تكبير .*رأس اختبار محلي/ }).click();
+  await window.getByRole('dialog').getByRole('img').waitFor();
+  await window.getByRole('dialog').getByRole('button', { name: 'إغلاق', exact: true }).click();
+
+  const pdfPath = join(profile, 'labels.pdf');
+  await desktop.evaluate(({ dialog }, path) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: path });
+  }, pdfPath);
+  await window.getByRole('button', { name: 'ملصق QR' }).click();
+  await window.getByAltText('رمز QR للمادة').waitFor();
+  await window.getByLabel('حجم ورق الملصق').selectOption('thermal');
+  await window.getByLabel('عدد النسخ').fill('2');
+  await window.getByRole('button', { name: 'حفظ PDF للطباعة' }).click();
+  await window.getByText('تم حفظ ملف الملصقات.').waitFor();
+  const pdf = readFileSync(pdfPath).toString('latin1');
+  assert.ok(pdf.startsWith('%PDF-'));
+  assert.equal([...pdf.matchAll(/\/Type\s*\/Page\b/g)].length, 2);
+  await window.getByLabel('حجم ورق الملصق').selectOption('a4');
+  await window.getByRole('button', { name: 'حفظ PDF للطباعة' }).click();
+  await window.getByText('تم حفظ ملف الملصقات.').waitFor();
+  assert.equal([...readFileSync(pdfPath).toString('latin1').matchAll(/\/Type\s*\/Page\b/g)].length, 1);
+  await window.getByRole('dialog').getByRole('button', { name: 'إغلاق', exact: true }).click();
+
+  await window.getByRole('button', { name: 'تعديل المادة' }).click();
+  await window.getByLabel('الكمية').fill('7');
+  await window.getByRole('button', { name: 'حفظ المادة' }).click();
+  await window.getByRole('heading', { name, exact: true }).waitFor();
+  const item = await window.evaluate(async name => (await window.api.items.list({ text: name })).rows[0], name);
+  assert.equal(item.quantity, 7);
+  const nav = window.getByRole('navigation');
+  await nav.getByRole('button', { name: 'الجرد والبحث', exact: true }).click();
+  await window.getByRole('heading', { name: 'الجرد والبحث بالكابلات' }).waitFor();
+  await window.keyboard.type('AL-AMIN:ITEM:' + encodeURIComponent(item.id));
+  await window.keyboard.press('Enter');
+  await window.getByRole('heading', { name, exact: true }).waitFor();
+}

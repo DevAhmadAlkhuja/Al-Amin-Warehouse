@@ -5,6 +5,9 @@ import { AppShell } from './components/AppShell';
 import { useInventoryUi } from './inventoryUi';
 import { OverviewDashboard } from './modules/overview/OverviewDashboard';
 import { InventoryScreen } from './modules/inventory/InventoryScreen';
+import { ItemFormRoute } from './modules/items/ItemForm';
+import { ItemDetailsRoute } from './modules/items/ItemDetails';
+import { useItemScanner } from './modules/items/useItemScanner';
 import '@fontsource-variable/cairo';
 import './styles.css';
 
@@ -14,7 +17,13 @@ const queryClient = new QueryClient({
 
 function App() {
   const view = useInventoryUi((state) => state.view);
-  return <AppShell>{view === 'overview' ? <OverviewDashboard /> : <InventoryScreen />}</AppShell>;
+  const id = useInventoryUi((state) => state.itemId);
+  const openItem = useInventoryUi((state) => state.openItem);
+  useItemScanner(openItem);
+  const screen = view === 'overview' ? <OverviewDashboard />
+    : view === 'inventory' ? <InventoryScreen />
+      : view === 'details' && id ? <ItemDetailsRoute key={id} id={id} /> : <ItemFormRoute id={id} />;
+  return <AppShell>{screen}</AppShell>;
 }
 
 const root = document.getElementById('root');

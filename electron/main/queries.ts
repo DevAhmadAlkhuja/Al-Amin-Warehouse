@@ -47,28 +47,39 @@ type ConnectorRow = Omit<ConnectorSearchHit, 'hasMale' | 'hasFemale' | 'isFavori
   hasMale: number; hasFemale: number; isFavorite: number; isCustom: number;
 };
 
+const connectorColumns = `
+  SELECT id, name_ar AS nameAr, name_en AS nameEn, category, aliases_text AS aliases,
+         has_male AS hasMale, has_female AS hasFemale, is_custom AS isCustom,
+         is_favorite AS isFavorite, male_img_path AS maleImagePath,
+         female_img_path AS femaleImagePath
+  FROM connectors
+`;
+
+function toConnectorHit(record: ConnectorRow): ConnectorSearchHit {
+  return { ...record, hasMale: record.hasMale === 1, hasFemale: record.hasFemale === 1,
+    isFavorite: record.isFavorite === 1, isCustom: record.isCustom === 1 };
+}
+
+export function lookupConnectors(db: Database, ids: string[]): ConnectorSearchHit[] {
+  if (!ids.length) return [];
+  const parameters = ids.map(() => '?').join(', ');
+  return db.prepare<string[], ConnectorRow>(`${connectorColumns} WHERE id IN (${parameters})`)
+    .all(...ids).map(toConnectorHit);
+}
+
 export function searchConnectors(db: Database, text: string, limit: number): ConnectorSearchHit[] {
   const tokens = searchTerms(text);
   if (tokens.length === 0 && text.trim()) {
     return [];
   }
 
-  const records = db.prepare<[], ConnectorRow>(`
-    SELECT id, name_ar AS nameAr, name_en AS nameEn, category, aliases_text AS aliases,
-           has_male AS hasMale, has_female AS hasFemale, is_custom AS isCustom,
-           is_favorite AS isFavorite, male_img_path AS maleImagePath,
-           female_img_path AS femaleImagePath
-    FROM connectors ORDER BY is_favorite DESC, name_ar, id
-  `).iterate();
+  const records = db.prepare<[], ConnectorRow>(`${connectorColumns} ORDER BY is_favorite DESC, name_ar, id`).iterate();
 
   const results: ConnectorSearchHit[] = [];
   for (const record of records) {
     const keywords = normalizeArabic([record.nameAr, record.nameEn, record.aliases].join(' '));
     if (tokens.every((token) => keywords.includes(token))) {
-      results.push({
-        ...record, hasMale: record.hasMale === 1, hasFemale: record.hasFemale === 1,
-        isFavorite: record.isFavorite === 1, isCustom: record.isCustom === 1,
-      });
+      results.push(toConnectorHit(record));
       if (results.length === limit) break;
     }
   }

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Cable, ChevronLeft, MapPin, Monitor, Plug, Search, TriangleAlert, Wrench } from 'lucide-react';
+import { ArrowLeft, Cable, ChevronLeft, MapPin, Monitor, Plug, Plus, Search, TriangleAlert, Wrench } from 'lucide-react';
 import { StatusBadge } from '../../components/StatusBadge';
 import { numberFormat } from '../../inventoryLabels';
 import { useInventoryUi } from '../../inventoryUi';
@@ -20,6 +20,8 @@ function HeroArtwork() {
 }
 
 export function OverviewDashboard() {
+  const openAdd = useInventoryUi((state) => state.openAdd);
+  const openItem = useInventoryUi((state) => state.openItem);
   const openInventory = useInventoryUi((state) => state.openInventory);
   const query = useQuery({ queryKey: ['overview'], queryFn: () => window.api.overview.read() });
   const data = query.data;
@@ -37,9 +39,12 @@ export function OverviewDashboard() {
         <div className="hero-content">
           <h1 id="overview-title">النظرة العامة <span>لجرد تقنية المعلومات</span></h1>
           <p>مديرية الأنشطة الرياضية والثقافية</p>
-          <button type="button" className="button hero-button" onClick={() => openInventory({})}>
-            <Search size={17} aria-hidden /> عرض الجرد <ArrowLeft size={17} aria-hidden />
-          </button>
+          <div className="hero-actions">
+            <button type="button" className="button hero-button" onClick={openAdd}><Plus size={19} aria-hidden /> إضافة مادة</button>
+            <button type="button" className="button hero-ghost" onClick={() => openInventory({})}>
+              <Search size={17} aria-hidden /> عرض الجرد <ArrowLeft size={17} aria-hidden />
+            </button>
+          </div>
         </div>
       </section>
 
@@ -67,7 +72,7 @@ export function OverviewDashboard() {
           </div>
           {data?.inspection.length ? <ul className="inspection-list">
             {data.inspection.map((item) => <li key={item.id}>
-              <div><strong>{item.name}</strong><small>{item.locationName ?? 'بلا موقع'} · {numberFormat.format(item.quantity)} قطعة</small></div>
+              <div><button className="text-button" type="button" onClick={() => openItem(item.id)}>{item.name}</button><small>{item.locationName ?? 'بلا موقع'} · {numberFormat.format(item.quantity)} قطعة</small></div>
               <StatusBadge status={item.status} />
             </li>)}
           </ul> : <div className="panel-empty"><div className="empty-icon"><Wrench size={22} aria-hidden /></div>
