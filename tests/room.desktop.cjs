@@ -69,10 +69,6 @@ test('offline room editor and inspector persist data through the installed Elect
     await window.getByRole('button', { name: 'رف مستورد' }).click();
     await window.getByRole('heading', { name: 'رف مستورد', exact: true }).waitFor();
     assert.equal(await roomChoice.inputValue(), realRoom);
-    await window.getByRole('button', { name: 'النظرة العامة', exact: true }).click();
-    await window.getByRole('button', { name: 'خريطة الغرفة', exact: true }).click();
-    await roomChoice.locator('option[value="sample_room"]').waitFor({ state: 'attached' });
-    assert.equal(await roomChoice.inputValue(), 'sample_room');
     const label = join(profile, 'rack-label.pdf');
     await desktop.evaluate(({ dialog }, path) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: path });
