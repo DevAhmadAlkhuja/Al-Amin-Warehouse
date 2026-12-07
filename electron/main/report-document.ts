@@ -24,7 +24,7 @@ export function renderReportDocument(report: ReportPreview, branding: Branding, 
     <td>${row.lengthMeters === null ? '—' : format(row.lengthMeters)}</td>
     <td><span class="badge ${row.status}">${statusIcons[row.status]} ${statusLabels[row.status]}</span></td>
     <td>${format(row.quantity)}</td>
-  </tr>`).join('');
+  </tr>${row.faultDescription ? `<tr class="fault-detail"><td colspan="6"><strong>وصف العطل (<bdi dir="ltr">${escapeHtml(row.code)}</bdi>): </strong><bdi>${escapeHtml(row.faultDescription)}</bdi></td></tr>` : ''}`).join('');
   return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:">
   <title>تقرير جرد قسم تقنية المعلومات</title><style>
@@ -51,6 +51,7 @@ export function renderReportDocument(report: ReportPreview, branding: Branding, 
     tbody tr:nth-child(even){background:#f7faf8}
     tr{break-inside:avoid}
     small{font-size:8pt;color:#495760}
+    .fault-detail td{background:#fff9e9;font-size:8pt;color:#583b24;padding-inline-start:4mm}
     .empty{text-align:center;padding:5mm;color:#495760}
     footer{margin-top:5mm;font-weight:700;break-inside:avoid}
     footer span{display:inline-block;width:42mm;border-bottom:1px solid #9cacaa;margin-inline-start:2mm}
@@ -61,6 +62,7 @@ export function renderReportDocument(report: ReportPreview, branding: Branding, 
     <p class="filters">${escapeHtml(report.filterDescriptions.length ? report.filterDescriptions.join(' · ') : 'النطاق: الجرد الكامل')}</p>
     <div class="totals"><span>المواد: <b>${format(report.rowCount)}</b></span><span>إجمالي القطع: <b>${format(report.totalQuantity)}</b></span>
     ${itemStatuses.map(status => `<span class="${status}">${statusLabels[status]}: <b>${format(report.byStatus[status])}</b></span>`).join('')}</div>
+    ${report.includesFaultDescriptions ? '<p class="filters">يتضمن التقرير أوصاف الأعطال المسجّلة.</p>' : ''}
     <table><colgroup><col style="width:15%"><col style="width:29%"><col style="width:24%"><col style="width:10%"><col style="width:14%"><col style="width:8%"></colgroup>
     <thead><tr><th>رمز الجرد</th><th>المادة والموصلات</th><th>الموقع</th><th>الطول (م)</th><th>الحالة</th><th>الكمية</th></tr></thead>
     <tbody>${content || '<tr><td class="empty" colspan="6">لا توجد مواد ضمن نطاق التقرير.</td></tr>'}</tbody></table>

@@ -135,6 +135,7 @@ export function RoomScreen({ initialLocationId = null }: { initialLocationId?: s
   const [selectedId, setSelectedId] = useState<string | null>(initialLocationId);
   const [mode, setMode] = useState<'3d' | '2d'>(() => webglReady() ? '3d' : '2d');
   const [camera, setCamera] = useState(0);
+  const [viewpoint, setViewpoint] = useState<'overview' | 'window'>('overview');
   const [draft, setDraft] = useState<RoomDraft | null>(null);
   const rows = map.data?.locations ?? [];
   const rooms = rows.filter(row => row.type === 'room' && !row.parentId);
@@ -215,17 +216,23 @@ export function RoomScreen({ initialLocationId = null }: { initialLocationId?: s
             <button type="button" aria-pressed={mode === '3d'} onClick={() => setMode(webglReady() ? '3d' : '2d')}><Box size={15} aria-hidden /> ثلاثي الأبعاد</button>
             <button type="button" aria-pressed={mode === '2d'} onClick={() => setMode('2d')}><MapIcon size={15} aria-hidden /> المسقط</button>
           </div>
-          {mode === '3d' && <button type="button" className="icon-button" disabled={!size} aria-label="إعادة المنظور"
-            onClick={() => setCamera(value => value + 1)}><RotateCcw size={17} aria-hidden /></button>}
+          {mode === '3d' && <>
+            <button type="button" className="button secondary-button" disabled={!size}
+              onClick={() => setViewpoint(value => value === 'overview' ? 'window' : 'overview')}>
+              {viewpoint === 'overview' ? 'زاوية النافذة' : 'المنظور العام'}
+            </button>
+            <button type="button" className="icon-button" disabled={!size} aria-label="إعادة المنظور"
+              onClick={() => { setViewpoint('overview'); setCamera(value => value + 1); }}><RotateCcw size={17} aria-hidden /></button>
+          </>}
         </div>
         {previewSize ? <div className={mode === '3d' ? 'room-stage' : 'room-plan-stage'}>
-          {mode === '3d' ? <SceneBoundary key={String(room?.id) + camera} fallback={plan}>
+          {mode === '3d' ? <SceneBoundary key={`${room?.id}:${camera}:${viewpoint}`} fallback={plan}>
             <Suspense fallback={plan}><RoomScene size={previewSize}
               units={previewUnits.filter(unit => unit.footprint && withinRoom(unit.footprint, previewSize))}
-              locations={rows} selected={selected?.id ?? null} select={choose} fallback={plan} /></Suspense>
+              locations={rows} selected={selected?.id ?? null} select={choose} fallback={plan} viewpoint={viewpoint} /></Suspense>
           </SceneBoundary> : plan}
         </div> : <p className="room-empty">{room ? 'أضف أبعاد الغرفة لتفعيل المعاينة.' : 'أضف غرفة أو استورد مخططاً محلياً للبدء.'}</p>}
-        {room && mode === '3d' && <p className="room-model-note">نموذج توضيحي مبني على المخطط المحفوظ. دوّر المشهد لرؤية جدار النافذة من الداخل.</p>}
+        {room && mode === '3d' && <p className="room-model-note">الخامات والأشكال مستوحاة من الصور، والأبعاد حسب المخطط المحفوظ. دوّر المشهد أو اختر زاوية النافذة.</p>}
         {room && <div className="room-caption">
           <span>{previewSize ? previewSize.widthMeters + ' × ' + previewSize.depthMeters + ' م' : 'أبعاد غير متاحة'} · {units.length} مواقع</span>
           <button type="button" className="button secondary-button" disabled={!canWrite || !!draft} onClick={() => edit(room)}>

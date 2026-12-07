@@ -3,11 +3,13 @@ import { AuditScreen } from './modules/custody/AuditScreen';
 import { LoansScreen } from './modules/custody/LoansScreen';
 import { ReportsScreen } from './modules/reports/ReportsScreen';
 import { RoomScreen } from './modules/room/RoomScreen';
-import { AccountsGate, AccountsScreen } from './modules/accounts/AccountsScreen';
+import { AccountsGate, AccountsScreen, useLocalUser } from './modules/accounts/AccountsScreen';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppShell } from './components/AppShell';
+import { WorkspaceRecovery } from './components/WorkspaceRecovery';
+import { canOpenWorkspace } from './workspaceRoutes';
 import { useInventoryUi } from './inventoryUi';
 import { OverviewDashboard } from './modules/overview/OverviewDashboard';
 import { InventoryScreen } from './modules/inventory/InventoryScreen';
@@ -23,12 +25,17 @@ const queryClient = new QueryClient({
 
 function App() {
   const view = useInventoryUi((state) => state.view);
+  const openOverview = useInventoryUi((state) => state.openOverview);
+  const user = useLocalUser();
   const id = useInventoryUi((state) => state.itemId);
   const openItem = useInventoryUi((state) => state.openItem);
   const openRoom = useInventoryUi(state => state.openRoom);
   const roomLocationId = useInventoryUi(state => state.roomLocationId);
   useItemScanner(openItem, openRoom);
-  const screen = view === 'overview' ? <OverviewDashboard />
+  const screen = !canOpenWorkspace(view, user?.role)
+    ? <section className="panel inline-error" role="alert"><p>صلاحية حسابك ما بتسمح بفتح هالقسم.</p>
+      <button type="button" className="button secondary-button" onClick={openOverview}>العودة إلى النظرة العامة</button></section>
+    : view === 'overview' ? <OverviewDashboard />
     : view === 'inventory' ? <InventoryScreen />
       : view === 'room' ? <RoomScreen key={roomLocationId ?? 'room'} initialLocationId={roomLocationId} />
       : view === 'reports' ? <ReportsScreen />
@@ -37,7 +44,7 @@ function App() {
       : view === 'backups' ? <BackupScreen />
       : view === 'accounts' ? <AccountsScreen />
       : view === 'details' && id ? <ItemDetailsRoute key={id} id={id} /> : <ItemFormRoute id={id} />;
-  return <AppShell>{screen}</AppShell>;
+  return <AppShell><WorkspaceRecovery key={view + (id ?? '')} onExit={openOverview}>{screen}</WorkspaceRecovery></AppShell>;
 }
 
 const root = document.getElementById('root');

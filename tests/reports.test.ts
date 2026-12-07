@@ -18,6 +18,7 @@ function fixture(t: { after: (fn: () => void) => void }) {
   const db = initializeDatabase(dir, {
     schema: seed('schema.sql'), searchMigration: seed('search-v1.sql'),
     connectorCatalog: seed('connectors_42.json'), roomLayout: seed('room_layout.json'),
+    loansAuditMigration: seed('loans-audit-v2.sql'),
   });
   t.after(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
   const add = db.prepare(`INSERT INTO items
@@ -95,4 +96,36 @@ test('ExcelJS output round-trips with RTL, formula-backed totals and inert cell 
   assert.equal(summary.getCell('B5').formula, "SUM('الجرد'!F2:F107)");
   assert.equal(summary.getCell('B5').result, 213);
   assert.equal(summary.getCell('B8').result, 3);
+});
+
+test('fault descriptions are opt-in, bounded, and inert in report HTML and spreadsheets', async (t) => {
+  const db = fixture(t);
+  const marker = '=SUM(44,55)\u202e <script>خاص</script>\n';
+  const saveFault = db.prepare('INSERT INTO item_fault_details (item_id, description) VALUES (?, ?)');
+  saveFault.run('faulty', marker);
+  saveFault.run('TEST-000', 'و'.repeat(1200));
+  const html = (report: ReturnType<typeof readInventoryReport>) =>
+    renderReportDocument(report, { logoUrl: null, fontUrl: null }, '');
+  const filtered = { status: 'faulty' };
+  const without = readInventoryReport(db, parseReportFilters(filtered), date);
+  assert.equal(without.includesFaultDescriptions, undefined);
+  assert.equal(without.rows[0]?.faultDescription, undefined);
+  assert.doesNotMatch(html(without), /SUM\(44,55\)|وصف العطل/);
+  assert.equal(buildReportWorkbook(without).getWorksheet('الجرد')!.columnCount, 11);
+
+  assert.throws(() => parseReportFilters({ includeFaultDescriptions: 'true' }), /غير صالح/);
+  const withFaults = previewInventoryReport(db, { ...filtered, includeFaultDescriptions: true });
+  assert.equal(withFaults.includesFaultDescriptions, true);
+  assert.equal(withFaults.rowCount, 1);
+  assert.equal(withFaults.totalQuantity, 3);
+  assert.equal(withFaults.rows[0]?.faultDescription, '=SUM(44,55) <script>خاص</script>');
+  assert.doesNotMatch(html(withFaults), /<script>|\u202e/);
+  assert.match(html(withFaults), /وصف العطل.*&lt;script&gt;خاص&lt;\/script&gt;/);
+  const workbook = new Excel.Workbook();
+  await workbook.xlsx.load(await buildReportWorkbook(withFaults).xlsx.writeBuffer());
+  const sheet = workbook.getWorksheet('الجرد')!;
+  assert.equal(sheet.getCell('L1').value, 'وصف العطل');
+  assert.equal(sheet.getCell('L2').value, withFaults.rows[0]?.faultDescription);
+  const full = readInventoryReport(db, parseReportFilters({ includeFaultDescriptions: true }), date);
+  assert.equal(full.rows.find(row => row.code === 'TEST-000')?.faultDescription?.length, 1200);
 });

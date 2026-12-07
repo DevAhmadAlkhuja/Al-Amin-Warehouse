@@ -529,3 +529,21 @@
 }
 
 .primary-nav { min-height: 0; overflow-y: auto; }
+
+/* Warehouse workspace navigation: clear sections, current location and local identity. */
+.workspace-skip { position: fixed; inset-inline-start: 1rem; inset-block-start: 1rem; z-index: 20;
+  padding: .6rem 1rem; background: var(--surface); color: var(--ink); border-radius: 8px; transform: translateY(-160%); }
+.workspace-skip:focus { transform: none; }
+.primary-nav { flex: 1; align-content: start; gap: 12px; padding-block: 13px 10px; scrollbar-width: thin; }
+.nav-section { display: grid; gap: 2px; }
+.nav-section-title { display: block; padding: 3px 12px; color: #b7d1c8; font-size: .73rem; font-weight: 700; }
+.primary-nav button { min-height: 36px; gap: 9px; font-size: .88rem; padding-block: 4px; }
+.primary-nav button:focus-visible { outline: 2px solid #e6ca82; outline-offset: -2px; }
+.nav-session { border-block-start: 1px solid #ffffff22; padding-block-start: 9px; }
+.nav-session > button { width: 100%; }
+.nav-identity { display: flex; padding: 2px 8px 7px; align-items: center; gap: 9px; }
+.nav-avatar { display: grid; place-items: center; width: 29px; height: 29px; flex: none; border-radius: 8px;
+  color: #eddaaa; background: #e1bb571c; border: 1px solid #e1bb5740; }
+.nav-identity > span:last-child { min-width: 0; display: grid; }
+.nav-identity strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .83rem; }
+.nav-identity small { color: #b7d1c8; font-size: .72rem; }

@@ -22,19 +22,26 @@ export function buildReportWorkbook(report: ReportPreview): Excel.Workbook {
   const inventory = workbook.addWorksheet('الجرد', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
   const headers = ['رمز الجرد', 'المادة', 'الفئة', 'الموقع', 'الحالة', 'الكمية', 'الطول (م)', 'المعيار',
     'الطرف الأول', 'الطرف الثاني', 'اتجاه الإشارة'];
-  inventory.columns = [18, 30, 14, 33, 16, 11, 12, 16, 27, 27, 32].map(width => ({ width }));
+  const widths = [18, 30, 14, 33, 16, 11, 12, 16, 27, 27, 32];
+  if (report.includesFaultDescriptions) {
+    headers.push('وصف العطل');
+    widths.push(64);
+  }
+  inventory.columns = widths.map(width => ({ width }));
   inventory.addRow(headers).height = 25;
-  inventory.autoFilter = { from: 'A1', to: 'K' + Math.max(1, report.rows.length + 1) };
+  inventory.autoFilter = { from: 'A1', to: (report.includesFaultDescriptions ? 'L' : 'K') + Math.max(1, report.rows.length + 1) };
   inventory.getColumn(6).numFmt = '0';
   inventory.getColumn(7).numFmt = '0.##';
 
   for (const entry of report.rows) {
     // Strings are passed as plain cell values, never parsed as formulas or links.
     const row = inventory.addRow([entry.code, entry.name, entry.type, entry.location, statusLabels[entry.status],
-      entry.quantity, entry.lengthMeters, entry.standard, entry.first, entry.second, entry.signal]);
+      entry.quantity, entry.lengthMeters, entry.standard, entry.first, entry.second, entry.signal,
+      ...(report.includesFaultDescriptions ? [entry.faultDescription ?? ''] : [])]);
     row.alignment = { vertical: 'middle', wrapText: true, readingOrder: 'rtl' };
     row.font = { name: 'Cairo', size: 11, color: { argb: 'FF172A27' } };
-    row.height = 31;
+    row.height = entry.faultDescription && report.includesFaultDescriptions
+      ? Math.max(31, 16 * (1 + Math.ceil(entry.faultDescription.length / 52))) : 31;
     if (row.number % 2 === 0) {
       row.eachCell({ includeEmpty: true }, cell => {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ivory } };

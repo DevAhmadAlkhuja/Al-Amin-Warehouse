@@ -37,6 +37,9 @@ test('offline Reports screen exports actual Arabic A4 PDF and RTL Excel from SQL
       const add = db.prepare("INSERT INTO items(id, inventory_code, item_type, name, status, quantity, location_id) VALUES (?, ?, 'cable', ?, ?, ?, 'sample_cabinet_1')");
       add.run('REPORT-WORKING', 'REPORT-WORKING', 'كابل صالح للاختبار', 'working', 4);
       add.run('REPORT-FAULTY', 'REPORT-FAULTY', 'كابل متعطّل للاختبار', 'faulty', 2);
+      const descriptions = db.prepare("INSERT INTO item_fault_details (item_id, description) VALUES (?, ?)");
+      descriptions.run('REPORT-WORKING', 'TEST-FAULT-DESCRIPTION');
+      descriptions.run('REPORT-FAULTY', 'OTHER-FAULT-DESCRIPTION');
       db.close();
     `, dataDir], { encoding: 'utf8' });
     assert.equal(setup.status, 0, setup.stderr);
@@ -54,6 +57,12 @@ test('offline Reports screen exports actual Arabic A4 PDF and RTL Excel from SQL
     await paper.getByText('REPORT-WORKING', { exact: true }).waitFor();
     await paper.getByText('REPORT-FAULTY', { exact: true }).waitFor({ state: 'hidden' });
     assert.equal(await paper.locator('tbody tr').count(), 1);
+    const faults = window.getByRole('checkbox', { name: /تضمين وصف الأعطال/ });
+    assert.equal(await faults.isChecked(), false);
+    assert.equal(await paper.getByText('TEST-FAULT-DESCRIPTION', { exact: true }).count(), 0);
+    await faults.check();
+    await paper.getByText('TEST-FAULT-DESCRIPTION', { exact: true }).waitFor();
+    assert.equal(await paper.getByText('OTHER-FAULT-DESCRIPTION', { exact: true }).count(), 0);
     assert.equal(await window.locator('html').getAttribute('dir'), 'rtl');
 
     await desktop.evaluate(({ dialog }, output) => {
@@ -75,6 +84,8 @@ test('offline Reports screen exports actual Arabic A4 PDF and RTL Excel from SQL
     if (text.status === 0) {
       assert.match(text.stdout.replace(/[\u200e\u200f\u202a-\u202e\s]/gu, ''), /REPORT-WORKING/);
       assert.match(text.stdout, /[\u0600-\u06ff]/u);
+      assert.match(text.stdout.replace(/[\u200e\u200f\u202a-\u202e\s]/gu, ''), /TEST-FAULT-DESCRIPTION/);
+      assert.doesNotMatch(text.stdout.replace(/[\u200e\u200f\u202a-\u202e\s]/gu, ''), /OTHER-FAULT-DESCRIPTION/);
       assert.doesNotMatch(text.stdout.replace(/[\u200e\u200f\u202a-\u202e\s]/gu, ''), /REPORT-FAULTY/);
     }
 
@@ -83,6 +94,7 @@ test('offline Reports screen exports actual Arabic A4 PDF and RTL Excel from SQL
     const parsed = new Excel.Workbook();
     await parsed.xlsx.readFile(join(profile, 'warehouse-report.xlsx'));
     assert.equal(parsed.getWorksheet('الجرد').getCell('A2').value, 'REPORT-WORKING');
+    assert.equal(parsed.getWorksheet('الجرد').getCell('L2').value, 'TEST-FAULT-DESCRIPTION');
     assert.equal(parsed.getWorksheet('الجرد').actualRowCount, 2);
     assert.equal(parsed.getWorksheet('الجرد').views[0].rightToLeft, true);
     assert.equal(parsed.getWorksheet('الملخص').getCell('B5').result, 4);

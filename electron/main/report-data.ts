@@ -7,7 +7,14 @@ import { listInventory, listLocations } from './inventory';
 export const reportRowLimit = 5_000;
 const previewRows = 10;
 
-function getReportRow(item: InventoryRow, location: string): ReportRow {
+function reportFaultText(input: string): string {
+  // Bound restored/legacy content as well as validated form values. Keep PDF rows compact
+  // and prevent formatting and direction override characters from disguising report text.
+  return Array.from(input.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, ' ')
+    .replace(/\s+/gu, ' ').trim()).slice(0, 1200).join('');
+}
+
+function getReportRow(item: InventoryRow, location: string, faultDescription?: string): ReportRow {
   const formatSide = (side: 'A' | 'B') => item.ends.filter(end => end.side === side)
     .map(end => [end.name, end.gender === 'male' ? 'ذكر' : 'أنثى',
       ...(end.quantity > 1 ? ['×' + numberFormat.format(end.quantity)] : [])].join(' ')).join('، ');
@@ -15,6 +22,7 @@ function getReportRow(item: InventoryRow, location: string): ReportRow {
     code: item.inventoryCode, name: item.name, type: typeLabels[item.itemType], status: item.status,
     location, quantity: item.quantity, lengthMeters: item.lengthMeters, standard: item.standard ?? '',
     first: formatSide('A'), second: formatSide('B'),
+    ...(faultDescription ? { faultDescription } : {}),
     signal: [item.signalDirection === 'bidirectional' ? 'ثنائي الاتجاه' :
       item.signalDirection === 'unidirectional' ? 'أحادي الاتجاه' : '', item.signalNote].filter(Boolean).join(' · '),
   };
@@ -22,7 +30,7 @@ function getReportRow(item: InventoryRow, location: string): ReportRow {
 
 export function readInventoryReport(
   db: Database,
-  filters: InventoryRequest,
+  filters: InventoryRequest & { includeFaultDescriptions?: boolean },
   generatedAt = new Date(),
   forPreview = false,
 ): ReportPreview {
@@ -38,12 +46,21 @@ export function readInventoryReport(
     let totalQuantity = 0;
     const rows: ReportRow[] = [];
     function consume(entries: InventoryRow[]) {
+      const visible = forPreview ? entries.slice(0, Math.max(0, previewRows - rows.length)) : entries;
+      const faults = new Map<string, string>();
+      if (filters.includeFaultDescriptions && visible.length > 0) {
+        const details = db.prepare<string[], { itemId: string; description: string }>(`
+          SELECT item_id AS itemId, substr(description, 1, 1200) AS description
+          FROM item_fault_details WHERE item_id IN (${visible.map(() => '?').join(',')})
+        `).all(...visible.map(entry => entry.id));
+        for (const { itemId, description } of details) faults.set(itemId, reportFaultText(description));
+      }
       for (const entry of entries) {
         countStatus[entry.status] += entry.quantity;
         totalQuantity += entry.quantity;
-        if (!forPreview || rows.length < previewRows) {
-          rows.push(getReportRow(entry, locationLabel(entry.locationId, locations)));
-        }
+      }
+      for (const entry of visible) {
+        rows.push(getReportRow(entry, locationLabel(entry.locationId, locations), faults.get(entry.id)));
       }
     }
     consume(first.rows);
@@ -68,6 +85,7 @@ export function readInventoryReport(
     return {
       generatedAt: generatedAt.toISOString(), rowCount: first.total, totalQuantity, byStatus: countStatus,
       filterDescriptions: descriptions, rows,
+      ...(filters.includeFaultDescriptions ? { includesFaultDescriptions: true } : {}),
     };
   })();
 }

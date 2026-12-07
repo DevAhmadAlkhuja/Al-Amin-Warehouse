@@ -26,6 +26,12 @@ test('built desktop window renders RTL and runs inventory workflows offline thro
     await window.getByText('قاعدة البيانات المحلية جاهزة').waitFor();
     assert.equal(await window.locator('html').getAttribute('dir'), 'rtl');
     assert.equal(await window.title(), 'جرد تقنية المعلومات');
+    const navigation = window.getByRole('navigation', { name: 'أقسام الجرد' });
+    await navigation.getByRole('group', { name: 'المستودع', exact: true })
+      .getByRole('button', { name: 'خريطة الغرفة', exact: true }).waitFor();
+    await navigation.getByRole('group', { name: 'إدارة النظام', exact: true })
+      .getByRole('button', { name: 'النسخ الاحتياطي', exact: true }).waitFor();
+    await navigation.getByText('مدير الاختبار', { exact: true }).waitFor();
     const requests = [];
     window.on('request', (request) => requests.push(request.url()));
     await window.context().setOffline(true);

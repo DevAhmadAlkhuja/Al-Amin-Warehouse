@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarDays, FileSpreadsheet, FileText, Minus, Plus } from 'lucide-react';
 import { defaultInventory, itemStatuses } from '../../../shared/inventory';
@@ -54,14 +54,16 @@ function ReportPaper({ report, scale }: { report: ReportPreview; scale: number }
       <table className="report-paper-table">
         <thead><tr>{['رمز الجرد', 'المادة', 'الموقع', 'الطول (م)', 'الحالة', 'الكمية'].map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
         <tbody>
-          {report.rows.map(row => <tr key={row.code}>
+          {report.rows.map(row => <Fragment key={row.code}><tr>
             <td><bdi dir="ltr">{row.code}</bdi></td><td><strong><bdi>{row.name}</bdi></strong>
               <small>{row.type}{row.standard && <> · <bdi>{row.standard}</bdi></>}</small>
               {[row.first && 'أ: ' + row.first, row.second && 'ب: ' + row.second, row.signal]
                 .filter(Boolean).map((detail, index) => <small key={index}><bdi>{detail}</bdi></small>)}
             </td><td>{row.location}</td><td>{row.lengthMeters === null ? '—' : n(row.lengthMeters)}</td>
             <td><span className={row.status}>{statusIcon[row.status]} {statusLabels[row.status]}</span></td><td>{n(row.quantity)}</td>
-          </tr>)}
+          </tr>{row.faultDescription && <tr className="report-fault-detail">
+            <td colSpan={6}><strong>وصف العطل: </strong><bdi>{row.faultDescription}</bdi></td>
+          </tr>}</Fragment>)}
           {!report.rows.length && <tr><td className="report-no-results" colSpan={6}>لا توجد مواد ضمن نطاق التقرير.</td></tr>}
         </tbody>
       </table>
@@ -79,9 +81,10 @@ export function ReportsScreen() {
   const [saving, setSaving] = useState<ReportFormat | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [zoom, setZoom] = useState(100);
+  const [includeFaultDescriptions, setIncludeFaultDescriptions] = useState(false);
   const form = scope === 'all' ? { ...defaultInventory, sort: 'code' as const, descending: false } : current;
   const { page: _page, pageSize: _pageSize, ...filters }: typeof defaultInventory = form;
-  const request: ReportFilters = filters;
+  const request: ReportFilters = { ...filters, includeFaultDescriptions };
   const preview = useQuery({ queryKey: ['reports', request],
     queryFn: () => window.api.reports.previewInventory(request), retry: false });
   const result = preview.data;
@@ -126,6 +129,11 @@ export function ReportsScreen() {
               <span><strong>نتائج البحث الحالية</strong><small>الفلاتر المطبّقة في شاشة الجرد، دون التقيد بصفحة النتائج</small></span>
             </label>
           </div>
+          <label className="report-fault-option">
+            <input type="checkbox" checked={includeFaultDescriptions} disabled={saving !== null}
+              onChange={event => { setIncludeFaultDescriptions(event.currentTarget.checked); setFeedback(null); }} />
+            <span><strong>تضمين وصف الأعطال في التقرير</strong><small>عطّل هذا الخيار قبل مشاركة التقرير إذا كانت الأوصاف تتضمن تفاصيل داخلية.</small></span>
+          </label>
           {result && <p className="report-scope-date"><CalendarDays size={16} aria-hidden /> تاريخ إعداد التقرير: {reportDate.format(new Date(result.generatedAt))}</p>}
         </section>
         {result && <StatusChart report={result} />}
