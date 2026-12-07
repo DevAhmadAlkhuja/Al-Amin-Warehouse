@@ -10,9 +10,9 @@ const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '
 
 export async function renderLabelDocument(
   item: Pick<ItemDetails, 'id' | 'name' | 'inventoryCode'>,
-  format: LabelFormat, copies: number, fontUrl: string | null,
+  format: LabelFormat, copies: number, fontUrl: string | null, codePayload = itemQrText(item.id),
 ): Promise<string> {
-  const svg = await renderLabelSvg(item);
+  const svg = await QRCode.toString(codePayload, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' });
   const a4 = format === 'a4';
   const face = fontUrl ? `@font-face{font-family:LabelArabic;src:url("${fontUrl}")}` : '';
   const label = `<article class="label"><div class="qr">${svg}</div><div class="words">

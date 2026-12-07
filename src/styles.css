@@ -527,3 +527,5 @@
   .overview-hero { min-height: 192px; }
   .cable-stage { height: 174px; }
 }
+
+.primary-nav { min-height: 0; overflow-y: auto; }

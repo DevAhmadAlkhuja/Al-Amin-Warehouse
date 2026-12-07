@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { readItemQr } from '../../../shared/item-workflows';
 
-export function useItemScanner(open: (id: string) => void) {
+import { readLocationQr } from '../../../shared/room';
+
+export function useItemScanner(open: (id: string) => void, openLocation: (id: string) => void) {
   useEffect(() => {
     let buffer = '';
     let previous = 0;
@@ -17,10 +19,14 @@ export function useItemScanner(open: (id: string) => void) {
       previous = now;
       if (event.key === 'Enter') {
         const id = readItemQr(buffer);
+        const location = readLocationQr(buffer);
         buffer = '';
         if (id) {
           event.preventDefault();
           open(id);
+        } else if (location) {
+          event.preventDefault();
+          openLocation(location);
         }
       } else if (event.key.length === 1) {
         buffer = (buffer + event.key).slice(-1600);
@@ -30,5 +36,5 @@ export function useItemScanner(open: (id: string) => void) {
     }
     window.addEventListener('keydown', scan);
     return () => window.removeEventListener('keydown', scan);
-  }, [open]);
+  }, [open, openLocation]);
 }

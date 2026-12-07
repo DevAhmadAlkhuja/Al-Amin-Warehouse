@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:f
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { normalizeArabic } from '../../src/utils/arabicNormalize';
+import { registerActor } from './accounts';
 import { connectorCategories } from '../../shared/ipc';
 
 export interface Seeds {
@@ -9,9 +10,10 @@ export interface Seeds {
   searchMigration: string;
   connectorCatalog: string;
   roomLayout: string;
+  loansAuditMigration?: string;
 }
 
-const databaseVersion = 1;
+const databaseVersion = 2;
 
 function seedConnectors(db: Database.Database, source: string): void {
   const catalog: unknown = JSON.parse(source);
@@ -74,6 +76,7 @@ export function initializeDatabase(dataDirectory: string, seeds: Seeds): Databas
       throw new Error('SQLite could not enable WAL on the data directory.');
     }
     db.pragma('foreign_keys = ON');
+    registerActor(db);
     // SQLite fires delete triggers for replaced rows only with recursive triggers enabled.
     db.pragma('recursive_triggers = ON');
     db.function('arabic_normalize', { deterministic: true }, (value: string | null) =>
@@ -85,14 +88,20 @@ export function initializeDatabase(dataDirectory: string, seeds: Seeds): Databas
       if (currentVersion === databaseVersion) {
         return;
       }
-      if (currentVersion !== 0) {
+      if (currentVersion !== 0 && currentVersion !== 1) {
         throw new Error(`Unsupported SQLite schema version: ${currentVersion}`);
       }
 
-      db.exec(seeds.schema);
-      seedConnectors(db, seeds.connectorCatalog);
-      db.exec(seeds.searchMigration);
-      db.pragma('user_version = 1');
+      if (currentVersion === 0) {
+        db.exec(seeds.schema);
+        seedConnectors(db, seeds.connectorCatalog);
+        db.exec(seeds.searchMigration);
+        db.pragma('user_version = 1');
+      }
+      if (seeds.loansAuditMigration) {
+        db.exec(seeds.loansAuditMigration);
+        db.pragma('user_version = 2');
+      }
     }).immediate();
 
     // Preparing MATCH verifies that the installed SQLite has a usable FTS5 index.

@@ -23,7 +23,7 @@ async function prepare(chunk) {
 
   for (let attempt = 0; ; attempt++) {
     try {
-      const response = await fetch(source + chunk.hash, { signal: AbortSignal.timeout(45_000) });
+      const response = await fetch(source + chunk.hash, { signal: AbortSignal.timeout(150_000) });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const bytes = Buffer.from(await response.arrayBuffer());
       if (!matches(chunk, bytes)) throw new Error('Model checksum mismatch');
@@ -36,7 +36,7 @@ async function prepare(chunk) {
       }
       return;
     } catch (error) {
-      if (attempt === 2) throw error;
+      if (attempt === 2) throw new Error(chunk.hash.slice(0, 12) + ': ' + error.message);
       await delay(800 * (attempt + 1));
     }
   }
@@ -45,7 +45,7 @@ async function prepare(chunk) {
 async function main() {
   await mkdir(directory, { recursive: true });
   const queue = [...assets];
-  await Promise.all(Array.from({ length: 4 }, async () => {
+  await Promise.all(Array.from({ length: 2 }, async () => {
     for (let chunk = queue.shift(); chunk; chunk = queue.shift()) await prepare(chunk);
   }));
   console.log('Offline background removal assets verified.');

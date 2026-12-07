@@ -1,3 +1,4 @@
+import { useLocalUser } from '../accounts/AccountsScreen';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Cable, ListFilter, MapPin, Plus, RotateCcw, Ruler } from 'lucide-react';
@@ -13,6 +14,7 @@ export function InventoryScreen() {
   const filters = useInventoryUi((state) => state.filters);
   const setFilters = useInventoryUi((state) => state.setFilters);
   const setPage = useInventoryUi((state) => state.setPage);
+  const canWrite = useLocalUser()?.role !== 'viewer';
   const openAdd = useInventoryUi((state) => state.openAdd);
   const reset = useInventoryUi((state) => state.resetFilters);
   const search = useDeferredValue(filters.text);
@@ -54,7 +56,7 @@ export function InventoryScreen() {
           {hasFilters && <button type="button" className="button secondary-button" onClick={reset}>
             <RotateCcw size={16} aria-hidden /> مسح الفلاتر
           </button>}
-          <button type="button" className="button primary-button" onClick={openAdd}><Plus size={17} aria-hidden /> إضافة مادة</button>
+          {canWrite && <button type="button" className="button primary-button" onClick={openAdd}><Plus size={17} aria-hidden /> إضافة مادة</button>}
         </div>
       </header>
 

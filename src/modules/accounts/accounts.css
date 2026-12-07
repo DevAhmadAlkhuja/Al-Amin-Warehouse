@@ -1,0 +1,10 @@
+.account-gate { min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; }
+.account-gate .account-card { width: min(100%, 30rem); }
+.account-card { border: 1px solid #dfded4; background: #fff; padding: 1.6rem; border-radius: 12px; }
+.account-card form, .account-card label, .account-settings { display: grid; gap: .75rem; }
+.account-card label { gap: .25rem; font-weight: 650; }
+.account-card input, .account-card select { border: 1px solid #b5c3bb; border-radius: 6px; padding: .6rem; }
+.account-card h1, .account-card h2 { font-weight: 750; margin: .25em 0; }
+.account-card [role="alert"] { color: #962b29; }
+.account-list { display: grid; gap: .4rem; margin-block: 1rem; }
+.account-list li { display:flex; flex-wrap: wrap; align-items: center; gap: .7rem; }

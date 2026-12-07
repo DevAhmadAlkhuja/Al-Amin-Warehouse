@@ -1,18 +1,31 @@
+import { accountStateKey, useLocalUser } from '../modules/accounts/AccountsScreen';
 import { useEffect, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Database, ImagePlus, LayoutDashboard, PackagePlus, Search, ShieldCheck, Warehouse } from 'lucide-react';
+import { Archive, Box, UserRound, LogOut, ClipboardList, FileSpreadsheet, History, Database, ImagePlus, LayoutDashboard, PackagePlus, Search, ShieldCheck, Warehouse } from 'lucide-react';
 import { useInventoryUi } from '../inventoryUi';
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const user = useLocalUser();
+  const canWrite = user?.role !== 'viewer';
+  const openAccounts = useInventoryUi((state) => state.openAccounts);
   const view = useInventoryUi((state) => state.view);
   const text = useInventoryUi((state) => state.filters.text);
   const openAdd = useInventoryUi((state) => state.openAdd);
   const openOverview = useInventoryUi((state) => state.openOverview);
   const openInventory = useInventoryUi((state) => state.openInventory);
+  const openRoom = useInventoryUi((state) => state.openRoom);
+  const openReports = useInventoryUi((state) => state.openReports);
+  const openLoans = useInventoryUi((state) => state.openLoans);
+  const openAudit = useInventoryUi((state) => state.openAudit);
+  const openBackups = useInventoryUi((state) => state.openBackups);
   const setFilters = useInventoryUi((state) => state.setFilters);
   const cache = useQueryClient();
   const branding = useQuery({ queryKey: ['branding'], queryFn: () => window.api.branding.read() });
   const status = useQuery({ queryKey: ['app','status'], queryFn: () => window.api.app.status() });
+  const logout = useMutation({
+    mutationFn: window.api.accounts.signOut,
+    onSuccess: state => { cache.clear(); openOverview(); cache.setQueryData(accountStateKey, state); },
+  });
   const logo = useMutation({
     mutationFn: () => window.api.branding.pickLogo(),
     onSuccess: (value) => { if (value) cache.setQueryData(['branding'], value); },
@@ -37,7 +50,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="sidebar">
         <div className="brand">
           <button type="button" className="logo-slot" title="اختيار شعار الجرد" aria-label="اختيار شعار الجرد"
-            disabled={logo.isPending} onClick={() => logo.mutate()}>
+            disabled={!canWrite || logo.isPending} onClick={() => logo.mutate()}>
             {branding.data?.logoUrl
               ? <img src={branding.data.logoUrl} alt="الشعار المحلي" />
               : <Warehouse size={28} strokeWidth={1.4} aria-hidden />}
@@ -58,8 +71,29 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button type="button" aria-current={view === 'inventory' || view === 'details' ? 'page' : undefined} onClick={() => openInventory()}>
             <Search size={19} aria-hidden /> الجرد والبحث
           </button>
-          <button type="button" aria-current={view === 'add' || view === 'edit' ? 'page' : undefined} onClick={openAdd}>
+          {canWrite && <button type="button" aria-current={view === 'add' || view === 'edit' ? 'page' : undefined} onClick={openAdd}>
             <PackagePlus size={19} aria-hidden /> إضافة مادة
+          </button>}
+          <button type="button" aria-current={view === 'room' ? 'page' : undefined} onClick={() => openRoom()}>
+            <Box size={19} aria-hidden /> خريطة الغرفة
+          </button>
+          <button type="button" aria-current={view === 'reports' ? 'page' : undefined} onClick={openReports}>
+            <FileSpreadsheet size={19} aria-hidden /> التقارير
+          </button>
+          {canWrite && <button type="button" aria-current={view === 'loans' ? 'page' : undefined} onClick={openLoans}>
+            <ClipboardList size={19} aria-hidden /> العهد والإعارات
+          </button>}
+          {canWrite && <button type="button" aria-current={view === 'audit' ? 'page' : undefined} onClick={openAudit}>
+            <History size={19} aria-hidden /> سجل العمليات
+          </button>}
+          {user?.role === 'admin' && <button type="button" aria-current={view === 'backups' ? 'page' : undefined} onClick={openBackups}>
+            <Archive size={19} aria-hidden /> النسخ الاحتياطي
+          </button>}
+          <button type="button" aria-current={view === 'accounts' ? 'page' : undefined} onClick={openAccounts}>
+            <UserRound size={19} aria-hidden /> الحساب والإدارة
+          </button>
+          <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending}>
+            <LogOut size={18} aria-hidden /> تسجيل الخروج
           </button>
         </nav>
         <div className="sidebar-footer">
@@ -71,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="workspace">
         <header className="topbar">
           <div className="breadcrumb"><span>جرد تقنية المعلومات</span><span aria-hidden>/</span>
-            <strong>{{ overview: 'النظرة العامة', inventory: 'الجرد والبحث', add: 'إضافة مادة', edit: 'تعديل المادة', details: 'تفاصيل المادة' }[view]}</strong>
+            <strong>{{ overview: 'النظرة العامة', inventory: 'الجرد والبحث', add: 'إضافة مادة', edit: 'تعديل المادة', details: 'تفاصيل المادة', room: 'خريطة الغرفة', reports: 'التقارير', loans: 'العهد والإعارات', audit: 'سجل العمليات', backups: 'النسخ الاحتياطي', accounts: 'الحساب والإدارة' }[view]}</strong>
           </div>
           <form onSubmit={search} className="global-search" role="search">
             <button type="submit" className="icon-button" aria-label="البحث في الجرد"><Search size={18} aria-hidden /></button>

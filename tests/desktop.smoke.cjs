@@ -5,6 +5,7 @@ const { tmpdir } = require('node:os');
 const { join, resolve, relative, isAbsolute } = require('node:path');
 const test = require('node:test');
 const { _electron: electron } = require('playwright');
+const { verifyCustodyWorkflow } = require('./custody.desktop.cjs');
 
 test('built desktop window renders RTL and runs inventory workflows offline through the sandboxed bridge', { timeout: 120_000 }, async () => {
   const profile = mkdtempSync(join(tmpdir(), 'it-inventory-desktop-'));
@@ -13,10 +14,15 @@ test('built desktop window renders RTL and runs inventory workflows offline thro
   try {
     desktop = await electron.launch({
       executablePath: require('electron'),
-      args: [`--user-data-dir=${profile}`, ...camera, resolve('.')],
+      args: [`--user-data-dir=${profile}`, ...camera, ...(process.env.IT_INVENTORY_TEST_HEADLESS === '1' ? ['--ozone-platform=headless'] : []), resolve('.')],
       chromiumSandbox: process.env.IT_INVENTORY_TEST_NO_SANDBOX !== '1',
     });
     const window = await desktop.firstWindow();
+    await window.getByRole('heading', { name: 'إنشاء حساب المدير' }).waitFor();
+    await window.getByLabel('الاسم الكامل').fill('مدير الاختبار');
+    await window.getByLabel('اسم المستخدم').fill('fixture-admin');
+    await window.getByLabel('كلمة المرور', { exact: true }).fill('only-fixture-password-42');
+    await window.getByRole('button', { name: 'إنشاء المدير' }).click();
     await window.getByText('قاعدة البيانات المحلية جاهزة').waitFor();
     assert.equal(await window.locator('html').getAttribute('dir'), 'rtl');
     assert.equal(await window.title(), 'جرد تقنية المعلومات');
@@ -66,7 +72,7 @@ test('built desktop window renders RTL and runs inventory workflows offline thro
     assert.ok(existsSync(join(data.userData, 'IT-Inventory-Data', 'inventory.db')));
 
     const dataDir = join(data.userData, 'IT-Inventory-Data');
-    const setup = spawnSync(process.execPath, ['--import', 'tsx', '-e', `
+    const setup = spawnSync(require('electron'), ['--import', 'tsx', '-e', `
       const fs = require('node:fs');
       const { initializeDatabase } = require('./electron/main/db.ts');
       const seed = name => fs.readFileSync('resources/seed/' + name, 'utf8');
@@ -88,7 +94,7 @@ test('built desktop window renders RTL and runs inventory workflows offline thro
         end.run(id + '-b', id, second, side, 2);
       }
       db.close();
-    `, dataDir], { encoding: 'utf8' });
+    `, dataDir], { encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
     assert.equal(setup.status, 0, setup.stderr);
 
     const logoPath = join(profile, 'test-logo.png');
@@ -129,6 +135,22 @@ test('built desktop window renders RTL and runs inventory workflows offline thro
     await window.getByRole('heading', { name: 'الفحص والصيانة' }).waitFor();
     await window.locator('.inspection-list').getByText('متعطّل', { exact: true }).waitFor();
     await verifyItemWorkflow(desktop, window, profile);
+    await verifyCustodyWorkflow(window);
+    const roles = await window.evaluate(async () => {
+      const fixture = { name: 'مشاهد تجريبي', username: 'fixture-viewer', password: 'viewer-fixture-only-42', role: 'viewer' };
+      await window.api.accounts.create(fixture);
+      await window.api.accounts.signOut();
+      const session = await window.api.accounts.signIn(fixture);
+      const failures = await Promise.allSettled([
+        window.api.items.save({}), window.api.room.save({}), window.api.backups.restore(), window.api.custody.checkout({}),
+      ]);
+      return { role: session.user.role, denied: failures.map(result => result.status === 'rejected' && String(result.reason).includes('صلاحيات')) };
+    });
+    assert.deepEqual(roles, { role: 'viewer', denied: [true, true, true, true] });
+    await window.reload();
+    await window.getByText('قاعدة البيانات المحلية جاهزة').waitFor();
+    assert.equal(await window.getByRole('navigation').getByRole('button', { name: 'إضافة مادة', exact: true }).count(), 0);
+
     assert.deepEqual(requests.filter((url) => /^(https?|wss?):/i.test(url)), []);
 
   } finally {
@@ -240,7 +262,11 @@ async function verifyItemWorkflow(desktop, window, profile) {
   const nav = window.getByRole('navigation');
   await nav.getByRole('button', { name: 'الجرد والبحث', exact: true }).click();
   await window.getByRole('heading', { name: 'الجرد والبحث بالكابلات' }).waitFor();
-  await window.keyboard.type('AL-AMIN:ITEM:' + encodeURIComponent(item.id));
-  await window.keyboard.press('Enter');
+  await window.evaluate(token => {
+    document.activeElement?.blur();
+    for (const key of [...token, 'Enter']) {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    }
+  }, 'AL-AMIN:ITEM:' + encodeURIComponent(item.id));
   await window.getByRole('heading', { name, exact: true }).waitFor();
 }

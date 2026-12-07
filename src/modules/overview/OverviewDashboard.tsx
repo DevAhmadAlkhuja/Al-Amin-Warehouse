@@ -1,3 +1,4 @@
+import { useLocalUser } from '../accounts/AccountsScreen';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Cable, ChevronLeft, MapPin, Monitor, Plug, Plus, Search, TriangleAlert, Wrench } from 'lucide-react';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -20,6 +21,7 @@ function HeroArtwork() {
 }
 
 export function OverviewDashboard() {
+  const canWrite = useLocalUser()?.role !== 'viewer';
   const openAdd = useInventoryUi((state) => state.openAdd);
   const openItem = useInventoryUi((state) => state.openItem);
   const openInventory = useInventoryUi((state) => state.openInventory);
@@ -40,7 +42,7 @@ export function OverviewDashboard() {
           <h1 id="overview-title">النظرة العامة <span>لجرد تقنية المعلومات</span></h1>
           <p>مديرية الأنشطة الرياضية والثقافية</p>
           <div className="hero-actions">
-            <button type="button" className="button hero-button" onClick={openAdd}><Plus size={19} aria-hidden /> إضافة مادة</button>
+            {canWrite && <button type="button" className="button hero-button" onClick={openAdd}><Plus size={19} aria-hidden /> إضافة مادة</button>}
             <button type="button" className="button hero-ghost" onClick={() => openInventory({})}>
               <Search size={17} aria-hidden /> عرض الجرد <ArrowLeft size={17} aria-hidden />
             </button>

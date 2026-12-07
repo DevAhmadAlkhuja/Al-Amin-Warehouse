@@ -1,5 +1,5 @@
 import { writeFile } from 'node:fs/promises';
-import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import type { Database } from 'better-sqlite3';
 import { channels } from '../../../shared/ipc';
 import { parseConnectorDraft, parseItemDraft, parseItemId, parseLabelRequest } from '../../../shared/item-workflows';
@@ -16,6 +16,7 @@ export function registerWorkflows(
   checkSender: (event: IpcMainInvokeEvent) => void,
   getWindow: () => BrowserWindow | null,
   cutoutUrl: string,
+  checkWrite: (event: IpcMainInvokeEvent) => void,
 ) {
   function item(id: string) {
     const result = getItemDetails(db, id);
@@ -28,20 +29,20 @@ export function registerWorkflows(
     return getItemDetails(db, parseItemId(id));
   });
   ipcMain.handle(channels.saveItem, (event, raw: unknown) => {
-    checkSender(event);
+    checkWrite(event);
     return saveItem(db, directory, parseItemDraft(raw));
   });
   ipcMain.handle(channels.createConnector, (event, raw: unknown) => {
-    checkSender(event);
+    checkWrite(event);
     return createConnector(db, directory, parseConnectorDraft(raw));
   });
   ipcMain.handle(channels.readMedia, (event, raw: unknown) => {
     checkSender(event);
     return typeof raw === 'string' && raw.length <= 180 ? readMedia(directory, raw) : null;
   });
-  const cutout = makePhotoCutout(cutoutUrl);
+  const cutout = makePhotoCutout(cutoutUrl, app.getAppPath());
   ipcMain.handle(channels.cutoutPhoto, (event, raw: unknown) => {
-    checkSender(event);
+    checkWrite(event);
     return cutout(raw);
   });
   ipcMain.handle(channels.labelSvg, async (event, id: unknown) => {

@@ -1,0 +1,26 @@
+appId: com.alamin.warehouse
+productName: Al-Amin Warehouse
+executableName: al-amin-warehouse
+artifactName: ${name}-${version}-${arch}.${ext}
+directories:
+  output: dist
+files:
+  - out/**/*
+  - resources/ml/**/*
+  - package.json
+asar: true
+asarUnpack:
+  - '**/*.node'
+npmRebuild: false
+publish: null
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+linux:
+  target: AppImage
+  category: Utility
+  maintainer: Al-Amin Warehouse Team

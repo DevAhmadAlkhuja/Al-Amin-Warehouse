@@ -1,6 +1,6 @@
 {
   "name": "it-inventory-desktop",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "نظام جرد تقنية المعلومات المحلي لمديرية الأنشطة الرياضية والثقافية",
   "main": "./out/main/index.js",
@@ -13,9 +13,11 @@
     "build": "npm run typecheck && electron-vite build",
     "start": "electron-vite preview",
     "test": "node scripts/run-tests.cjs",
-    "postinstall": "node -e \"require('electron')\" && npm run prepare:ml",
-    "test:desktop": "node --test tests/desktop.smoke.cjs",
-    "prepare:ml": "node scripts/prepare-ml.cjs"
+    "postinstall": "node -e \"require('electron')\"",
+    "test:desktop": "node --test --test-concurrency=1 tests/desktop.smoke.cjs tests/room.desktop.cjs tests/reports.desktop.smoke.cjs tests/backups.desktop.cjs",
+    "prepare:ml": "node scripts/prepare-ml.cjs",
+    "dist:windows": "npm run prepare:ml && npm run build && electron-builder --win nsis --x64",
+    "dist:linux": "npm run prepare:ml && npm run build && electron-builder --linux AppImage --x64"
   },
   "dependencies": {
     "@fontsource-variable/cairo": "^5.3.1",
@@ -25,12 +27,15 @@
     "@tanstack/react-query": "^5.90.0",
     "@tanstack/react-table": "^8.21.3",
     "better-sqlite3": "13.2.0",
+    "exceljs": "4.4.0",
     "lucide-react": "^1.88.0",
     "onnxruntime-web": "1.21.0",
     "qrcode": "^1.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "three": "^0.183.0",
+    "yauzl": "3.4.0",
+    "yazl": "3.3.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -41,13 +46,22 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/three": "^0.183.0",
+    "@types/yauzl": "3.4.0",
+    "@types/yazl": "3.3.1",
     "@vitejs/plugin-react": "^5.2.0",
     "electron": "45.6.1",
+    "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "playwright": "^1.65.2",
     "tailwindcss": "4.3.5",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vite": "^7.3.0"
+  },
+  "overrides": {
+    "tar": "8.1.4",
+    "exceljs": {
+      "uuid": "11.1.1"
+    }
   }
 }

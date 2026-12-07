@@ -1,5 +1,6 @@
+import { useLocalUser } from '../accounts/AccountsScreen';
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftRight, Box, Camera, ChevronRight, Edit3, FileDown, MapPin, QrCode, ZoomIn } from 'lucide-react';
 import type { ConnectorSearchHit } from '../../../shared/ipc';
 import type { ItemDetails as Details, LabelFormat } from '../../../shared/item-workflows';
@@ -63,6 +64,17 @@ function LabelDialog({ item, onClose }: { item: Details; onClose: () => void }) 
 
 function ItemRecord({ item }: { item: Details }) {
   const openInventory = useInventoryUi(state => state.openInventory);
+  const canWrite = useLocalUser()?.role !== 'viewer';
+  const cache = useQueryClient();
+  const archive = useMutation({
+    mutationFn: () => window.api.accounts.archive(item.id, 'archive'),
+    onSuccess: changed => {
+      if (changed) {
+        openInventory();
+        void cache.invalidateQueries();
+      }
+    },
+  });
   const openEdit = useInventoryUi(state => state.openEdit);
   const photo = useMedia(item.imagePath);
   const [zoom, setZoom] = useState<{ title: string; url: string } | null>(null);
@@ -86,7 +98,10 @@ function ItemRecord({ item }: { item: Details }) {
         <h1>{item.name}</h1><p><bdi>{item.inventoryCode}</bdi></p></div>
       <div className="form-actions">
         <button type="button" className="button secondary-button" onClick={() => setShowLabel(true)}><QrCode size={18} aria-hidden /> ملصق QR</button>
-        <button type="button" className="button primary-button" onClick={() => openEdit(item.id)}><Edit3 size={17} aria-hidden /> تعديل المادة</button>
+         {canWrite && <><button type="button" className="button primary-button" onClick={() => openEdit(item.id)}><Edit3 size={17} aria-hidden /> تعديل المادة</button>
+        <button type="button" className="button secondary-button" disabled={archive.isPending}
+          onClick={() => archive.mutate()}>أرشفة المادة</button></>}
+        {archive.isError && <p role="alert">{archive.error.message.replace(/^Error invoking remote method '[^']+': Error: /, '')}</p>}
       </div>
     </header>
     <div className="item-details-grid">

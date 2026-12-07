@@ -2,11 +2,14 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, dialog, protocol, session } from 'electron';
 import type { Database } from 'better-sqlite3';
+import loansAuditMigration from '../../resources/seed/loans-audit-v2.sql?raw';
 import schema from '../../resources/seed/schema.sql?raw';
 import searchMigration from '../../resources/seed/search-v1.sql?raw';
 import connectorCatalog from '../../resources/seed/connectors_42.json?raw';
 import roomLayout from '../../resources/seed/room_layout.json?raw';
 import { initializeDatabase } from './db';
+import { openWithPendingRestore } from './backups';
+import { startDailyBackups } from './daily-backups';
 import { mlProtocol, serveMlAssets } from './ml-assets';
 import { registerInventoryIpc } from './ipc/register';
 
@@ -14,6 +17,8 @@ protocol.registerSchemesAsPrivileged([{
   scheme: mlProtocol, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
 }]);
 
+// Keep source and installed builds on the same established profile.
+app.setName('it-inventory-desktop');
 const title = 'جرد تقنية المعلومات';
 const rendererPath = join(__dirname, '../renderer/index.html');
 const devOrigin = 'http://127.0.0.1:5173';
@@ -27,6 +32,7 @@ const cutoutUrl = new URL('cutout.html', rendererUrl).href;
 let mainWindow: BrowserWindow | null = null;
 let db: Database | null = null;
 let exiting = false;
+let stopDailyBackups: (() => void) | undefined;
 
 function setupSession(): void {
   const localSession = session.defaultSession;
@@ -106,6 +112,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('before-quit', () => {
     exiting = true;
+    stopDailyBackups?.();
     db?.close();
     db = null;
   });
@@ -115,11 +122,12 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(async () => {
     const dataDirectory = join(app.getPath('userData'), 'IT-Inventory-Data');
-    db = initializeDatabase(dataDirectory, {
-      schema, searchMigration, connectorCatalog, roomLayout,
-    });
+    db = openWithPendingRestore(dataDirectory, () => initializeDatabase(dataDirectory, {
+      schema, searchMigration, connectorCatalog, roomLayout, loansAuditMigration,
+    }), () => dialog.showErrorBox(title, 'تعذّرت الاستعادة. بقيت بيانات المستودع السابقة دون تغيير.'));
     setupSession();
     registerInventoryIpc(db, () => mainWindow, rendererUrl, dataDirectory, cutoutUrl);
     await openWindow();
+    stopDailyBackups = startDailyBackups(db, dataDirectory);
   }).catch(handleStartupError);
 }

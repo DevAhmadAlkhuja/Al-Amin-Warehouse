@@ -1,8 +1,15 @@
+import type { AccountsApi } from './accounts';
+import type { RoomApi } from './room';
+import type { CustodyApi, AuditApi } from './custody';
+import type { BackupApi } from './backups';
+import type { ReportFilters, ReportPreview, ReportRequest, ReportResult } from './reports';
 import type { ConnectorDraft, ItemDetails, ItemDraft, LabelRequest } from './item-workflows';
 import type { Branding, InventoryLocation, InventoryPage, InventoryRequest, Overview } from './inventory';
 
 export const channels = {
   status: 'app:status',
+  previewReport: 'reports:preview-inventory',
+  saveReport: 'reports:save-inventory',
   searchItems: 'items:search',
   searchConnectors: 'connectors:search',
   listItems: 'items:list',
@@ -62,6 +69,15 @@ export interface ConnectorSearchHit {
 }
 
 export interface InventoryApi {
+  accounts: AccountsApi;
+  room: RoomApi;
+  custody: CustodyApi;
+  audit: AuditApi;
+  backups: BackupApi;
+  reports: {
+    previewInventory(filters: ReportFilters): Promise<ReportPreview>;
+    saveInventory(request: ReportRequest): Promise<ReportResult>;
+  };
   app: { status(): Promise<AppStatus> };
   items: {
     search(request: SearchRequest): Promise<ItemSearchHit[]>;
