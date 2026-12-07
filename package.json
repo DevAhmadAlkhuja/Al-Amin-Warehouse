@@ -1,0 +1,40 @@
+{
+  "name": "it-inventory-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "نظام جرد تقنية المعلومات المحلي لمديرية الأنشطة الرياضية والثقافية",
+  "main": "./out/main/index.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && electron-vite build",
+    "start": "electron-vite preview",
+    "test": "node scripts/run-tests.cjs",
+    "postinstall": "node -e \"require('electron')\"",
+    "test:desktop": "node --test tests/desktop.smoke.cjs"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.90.0",
+    "better-sqlite3": "13.2.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "electron": "45.6.1",
+    "electron-vite": "6.0.0",
+    "playwright": "^1.65.2",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "^7.3.0"
+  }
+}

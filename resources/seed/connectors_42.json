@@ -1,0 +1,325 @@
+[
+  {
+    "id": "conn_hdmi",
+    "name_ar": "HDMI قياسي",
+    "name_en": "HDMI",
+    "category": "video",
+    "aliases": "شاشة عرض بروجكتر تلفزيون",
+    "is_favorite": true
+  },
+  {
+    "id": "conn_mini_hdmi",
+    "name_ar": "ميني HDMI",
+    "name_en": "Mini HDMI",
+    "category": "video",
+    "aliases": "كاميرا تصوير صغير"
+  },
+  {
+    "id": "conn_micro_hdmi",
+    "name_ar": "مايكرو HDMI",
+    "name_en": "Micro HDMI",
+    "category": "video",
+    "aliases": "كاميرا راسبيري صغير جداً"
+  },
+  {
+    "id": "conn_dp",
+    "name_ar": "DisplayPort",
+    "name_en": "DisplayPort",
+    "category": "video",
+    "aliases": "ديسبلاي بورت شاشة كمبيوتر",
+    "is_favorite": true
+  },
+  {
+    "id": "conn_mini_dp",
+    "name_ar": "ميني DisplayPort",
+    "name_en": "Mini DisplayPort",
+    "category": "video",
+    "aliases": "ماك ثاندربولت قديم"
+  },
+  {
+    "id": "conn_vga",
+    "name_ar": "VGA أزرق 15 إبرة",
+    "name_en": "VGA (DE-15)",
+    "category": "video",
+    "aliases": "أزرق قديم بروجكتر برغي",
+    "is_favorite": true
+  },
+  {
+    "id": "conn_dvi",
+    "name_ar": "DVI رقمي/تناظري",
+    "name_en": "DVI-D / DVI-I",
+    "category": "video",
+    "aliases": "أبيض عريض شاشة قديمة"
+  },
+  {
+    "id": "conn_svideo_scart",
+    "name_ar": "S-Video / SCART",
+    "name_en": "S-Video / SCART",
+    "category": "video",
+    "aliases": "فيديو قديم سكار"
+  },
+  {
+    "id": "conn_usbc",
+    "name_ar": "USB-C",
+    "name_en": "USB-C / Thunderbolt",
+    "category": "usb_data",
+    "aliases": "تايب سي حديث شحن عرض",
+    "is_favorite": true
+  },
+  {
+    "id": "conn_usba",
+    "name_ar": "USB-A قياسي",
+    "name_en": "USB-A (2.0/3.0)",
+    "category": "usb_data",
+    "aliases": "فلاشة عادي أزرق كمبيوتر",
+    "is_favorite": true
+  },
+  {
+    "id": "conn_usbb",
+    "name_ar": "USB-B طابعات",
+    "name_en": "USB-B",
+    "category": "usb_data",
+    "aliases": "طابعة مربع سكانر"
+  },
+  {
+    "id": "conn_usb3_microb",
+    "name_ar": "USB 3.0 Micro-B",
+    "name_en": "USB 3.0 Micro-B",
+    "category": "usb_data",
+    "aliases": "هارد خارجي عريض مزدوج"
+  },
+  {
+    "id": "conn_micro_usb",
+    "name_ar": "مايكرو USB",
+    "name_en": "Micro-USB",
+    "category": "usb_data",
+    "aliases": "شاحن أندرويد قديم"
+  },
+  {
+    "id": "conn_mini_usb",
+    "name_ar": "ميني USB",
+    "name_en": "Mini-USB 5-Pin",
+    "category": "usb_data",
+    "aliases": "كاميرا قديمة"
+  },
+  {
+    "id": "conn_lightning",
+    "name_ar": "لايتنينغ آبل",
+    "name_en": "Lightning",
+    "category": "usb_data",
+    "aliases": "آيفون آيباد"
+  },
+  {
+    "id": "conn_aux35",
+    "name_ar": "AUX 3.5mm",
+    "name_en": "3.5mm TRS/TRRS",
+    "category": "audio_stage",
+    "aliases": "سماعة أذن صوت أوكس",
+    "is_favorite": true
+  },
+  {
+    "id": "conn_jack635",
+    "name_ar": "جاك صوت 6.35mm",
+    "name_en": "6.35mm TRS/TS",
+    "category": "audio_stage",
+    "aliases": "ربع بوصة ميكروفون مكسر"
+  },
+  {
+    "id": "conn_xlr",
+    "name_ar": "XLR ميكروفون/مسرح",
+    "name_en": "XLR 3/5-Pin",
+    "category": "audio_stage",
+    "aliases": "مايك صوتيات مسرح DMX"
+  },
+  {
+    "id": "conn_rca",
+    "name_ar": "RCA (أحمر/أبيض/أصفر)",
+    "name_en": "RCA",
+    "category": "audio_stage",
+    "aliases": "أحمر أبيض أصفر صوت فيديو"
+  },
+  {
+    "id": "conn_speakon",
+    "name_ar": "سبيكون سماعات",
+    "name_en": "Speakon NL2/NL4",
+    "category": "audio_stage",
+    "aliases": "بافل سماعة كبيرة قاعة"
+  },
+  {
+    "id": "conn_toslink",
+    "name_ar": "صوت بصري TOSLINK",
+    "name_en": "Optical TOSLINK",
+    "category": "audio_stage",
+    "aliases": "أوبتيكال ضوئي صوت"
+  },
+  {
+    "id": "conn_rj45",
+    "name_ar": "RJ45 إيثرنت",
+    "name_en": "RJ45 (8P8C)",
+    "category": "network_fiber",
+    "aliases": "شبكة إنترنت لان Cat6",
+    "is_favorite": true
+  },
+  {
+    "id": "conn_rj11",
+    "name_ar": "RJ11 / RJ12 هاتف",
+    "name_en": "RJ11 / RJ12",
+    "category": "network_fiber",
+    "aliases": "تلفون خط أرضي مقسم"
+  },
+  {
+    "id": "conn_console",
+    "name_ar": "كونسول سيسكو",
+    "name_en": "Console Rollover",
+    "category": "network_fiber",
+    "aliases": "أزرق سماوي سويتش برمجة"
+  },
+  {
+    "id": "conn_fiber_lc",
+    "name_ar": "ألياف ضوئية LC",
+    "name_en": "Fiber LC",
+    "category": "network_fiber",
+    "aliases": "فايبر ضوئي أزرق صغير"
+  },
+  {
+    "id": "conn_fiber_sc",
+    "name_ar": "ألياف ضوئية SC",
+    "name_en": "Fiber SC",
+    "category": "network_fiber",
+    "aliases": "فايبر مربع"
+  },
+  {
+    "id": "conn_sfp",
+    "name_ar": "SFP / SFP+ DAC",
+    "name_en": "SFP / DAC",
+    "category": "network_fiber",
+    "aliases": "سيرفر راك ربط سريع"
+  },
+  {
+    "id": "conn_bnc",
+    "name_ar": "BNC كاميرات/فيديو",
+    "name_en": "BNC / SDI",
+    "category": "rf_cctv",
+    "aliases": "كاميرا مراقبة برم"
+  },
+  {
+    "id": "conn_bnc_dc",
+    "name_ar": "BNC + طاقة DC مزدوج",
+    "name_en": "BNC + DC Combo",
+    "category": "rf_cctv",
+    "aliases": "كاميرات مراقبة مزدوج"
+  },
+  {
+    "id": "conn_ftype",
+    "name_ar": "F-Type ستالايت",
+    "name_en": "F-Type Coax",
+    "category": "rf_cctv",
+    "aliases": "دش تلفزيون أنتينا"
+  },
+  {
+    "id": "conn_sma",
+    "name_ar": "SMA / RP-SMA هوائي",
+    "name_en": "SMA / RP-SMA",
+    "category": "rf_cctv",
+    "aliases": "واي فاي راوتر أنتينا ذهبي"
+  },
+  {
+    "id": "conn_ntype",
+    "name_ar": "N-Type هوائي كبير",
+    "name_en": "N-Type",
+    "category": "rf_cctv",
+    "aliases": "مقوي إشارة خارجي"
+  },
+  {
+    "id": "conn_uhf",
+    "name_ar": "UHF PL-259 راديو",
+    "name_en": "UHF PL-259",
+    "category": "rf_cctv",
+    "aliases": "لاسلكي إذاعة"
+  },
+  {
+    "id": "conn_c13",
+    "name_ar": "طاقة كمبيوتر IEC C13/C14",
+    "name_en": "IEC C13 / C14",
+    "category": "power",
+    "aliases": "باور كمبيوتر شاشة UPS ثلاثي",
+    "is_favorite": true
+  },
+  {
+    "id": "conn_c19",
+    "name_ar": "طاقة سيرفرات IEC C19",
+    "name_en": "IEC C19 / C20",
+    "category": "power",
+    "aliases": "سيرفر قوي مستطيل"
+  },
+  {
+    "id": "conn_c5",
+    "name_ar": "ميكي ماوس IEC C5",
+    "name_en": "IEC C5 (Cloverleaf)",
+    "category": "power",
+    "aliases": "ميكي شاحن لابتوب ثلاثي دائري"
+  },
+  {
+    "id": "conn_c7",
+    "name_ar": "رقم 8 ثنائي IEC C7",
+    "name_en": "IEC C7 (Figure-8)",
+    "category": "power",
+    "aliases": "رقم ثمانية طابعة مسجل"
+  },
+  {
+    "id": "conn_dc_barrel",
+    "name_ar": "طاقة مستمر DC Barrel",
+    "name_en": "DC Barrel (5.5x2.1/2.5)",
+    "category": "power",
+    "aliases": "أدابتر راوتر سويتش دائري"
+  },
+  {
+    "id": "conn_laptop_tip",
+    "name_ar": "رأس شاحن لابتوب خاص",
+    "name_en": "Dell / HP / Lenovo Slim Tip",
+    "category": "power",
+    "aliases": "أصفر مستطيل إبرة شاحن"
+  },
+  {
+    "id": "conn_rs232",
+    "name_ar": "تسلسلي RS-232 (DB9)",
+    "name_en": "RS-232 DB9",
+    "category": "legacy_internal",
+    "aliases": "سيريال 9 إبر قديم"
+  },
+  {
+    "id": "conn_db25",
+    "name_ar": "متوازي Parallel (DB25)",
+    "name_en": "Parallel DB25",
+    "category": "legacy_internal",
+    "aliases": "طابعة قديمة عريض"
+  },
+  {
+    "id": "conn_ps2",
+    "name_ar": "PS/2 كيبورد وماوس",
+    "name_en": "PS/2",
+    "category": "legacy_internal",
+    "aliases": "دائري أخضر بنفسجي قديم"
+  },
+  {
+    "id": "conn_sata",
+    "name_ar": "SATA بيانات/طاقة",
+    "name_en": "SATA",
+    "category": "legacy_internal",
+    "aliases": "هارد داخلي ساتا"
+  },
+  {
+    "id": "conn_molex",
+    "name_ar": "Molex 4-Pin داخلي",
+    "name_en": "Molex 4-Pin",
+    "category": "legacy_internal",
+    "aliases": "باور سبلاي داخلي أبيض"
+  },
+  {
+    "id": "conn_atx24",
+    "name_ar": "ATX 24-Pin لوحة أم",
+    "name_en": "ATX 24-Pin",
+    "category": "legacy_internal",
+    "aliases": "مذربورد باور سبلاي"
+  }
+]

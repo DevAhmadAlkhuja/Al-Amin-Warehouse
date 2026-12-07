@@ -1,0 +1,113 @@
+{
+  "roomName": "غرفة جرد تجريبية",
+  "widthMeters": 5.5,
+  "depthMeters": 4.4,
+  "units": [
+    {
+      "id": "sample_cabinet",
+      "name": "خزانة التجربة",
+      "type": "cabinet_closed",
+      "x": 75,
+      "y": 12,
+      "w": 155,
+      "h": 72,
+      "wall": "back_left",
+      "sublocations": [
+        {
+          "id": "sample_cabinet_1",
+          "name": "رف 1",
+          "items": []
+        },
+        {
+          "id": "sample_cabinet_2",
+          "name": "رف 2",
+          "items": []
+        },
+        {
+          "id": "sample_cabinet_3",
+          "name": "رف 3",
+          "items": []
+        },
+        {
+          "id": "sample_cabinet_4",
+          "name": "رف 4",
+          "items": []
+        },
+        {
+          "id": "sample_cabinet_5",
+          "name": "رف 5",
+          "items": []
+        }
+      ]
+    },
+    {
+      "id": "sample_shelf_unit",
+      "name": "وحدة الرفوف",
+      "type": "cabinet_glass",
+      "x": 265,
+      "y": 22,
+      "w": 126,
+      "h": 124,
+      "wall": "back_left",
+      "sublocations": [
+        {
+          "id": "sample_shelf_unit_1",
+          "name": "رف 1",
+          "items": []
+        },
+        {
+          "id": "sample_shelf_unit_2",
+          "name": "رف 2",
+          "items": []
+        },
+        {
+          "id": "sample_shelf_unit_3",
+          "name": "رف 3",
+          "items": []
+        },
+        {
+          "id": "sample_shelf_unit_4",
+          "name": "رف 4",
+          "items": []
+        },
+        {
+          "id": "sample_shelf_unit_5",
+          "name": "رف 5",
+          "items": []
+        }
+      ]
+    },
+    {
+      "id": "sample_drawers",
+      "name": "وحدة الأدراج",
+      "type": "drawers",
+      "x": 435,
+      "y": 205,
+      "w": 103,
+      "h": 105,
+      "wall": "back_right_corner",
+      "sublocations": [
+        {
+          "id": "sample_drawers_1",
+          "name": "درج 1",
+          "items": []
+        },
+        {
+          "id": "sample_drawers_2",
+          "name": "درج 2",
+          "items": []
+        },
+        {
+          "id": "sample_drawers_3",
+          "name": "درج 3",
+          "items": []
+        },
+        {
+          "id": "sample_drawers_4",
+          "name": "درج 4",
+          "items": []
+        }
+      ]
+    }
+  ]
+}

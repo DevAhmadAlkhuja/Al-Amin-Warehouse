@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    background: #FAF8F5;
+    color: #002623;
+    font-family: Qomra, Cairo, "IBM Plex Sans Arabic", system-ui, sans-serif;
+  }
+}

@@ -1,0 +1,16 @@
+node_modules/
+out/
+dist/
+*.log
+IT-Inventory-Data/
+
+# Local inventory data and private project references
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-*
+*.zip
+.env
+.env.*
+reference/

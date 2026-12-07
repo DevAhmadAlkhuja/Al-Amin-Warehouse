@@ -1,0 +1,105 @@
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import Database from 'better-sqlite3';
+import { normalizeArabic } from '../../src/utils/arabicNormalize';
+import { connectorCategories } from '../../shared/ipc';
+
+export interface Seeds {
+  schema: string;
+  searchMigration: string;
+  connectorCatalog: string;
+  roomLayout: string;
+}
+
+const databaseVersion = 1;
+
+function seedConnectors(db: Database.Database, source: string): void {
+  const catalog: unknown = JSON.parse(source);
+  if (!Array.isArray(catalog) || catalog.length === 0) {
+    throw new Error('Invalid connector seed catalog.');
+  }
+
+  const insert = db.prepare(`
+    INSERT INTO connectors (id, name_ar, name_en, category, aliases_text, is_favorite)
+    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING
+  `);
+  const seen = new Set<string>();
+
+  for (const raw of catalog as unknown[]) {
+    if (typeof raw !== 'object' || raw === null) {
+      throw new Error('Invalid connector seed entry.');
+    }
+
+    const record = raw as Record<string, unknown>;
+    const { id, name_ar, name_en, category, aliases, is_favorite } = record;
+    if (
+      typeof id !== 'string' || id.length === 0 || seen.has(id) ||
+      typeof name_ar !== 'string' || name_ar.trim().length === 0 ||
+      typeof name_en !== 'string' || !connectorCategories.some((value) => value === category) ||
+      typeof aliases !== 'string' || (is_favorite !== undefined && typeof is_favorite !== 'boolean')
+    ) {
+      throw new Error('Invalid or duplicate connector seed entry.');
+    }
+
+    seen.add(id);
+    insert.run(id, name_ar, name_en, category, aliases, Number(is_favorite === true));
+  }
+}
+
+function ensureDataFolders(dataDirectory: string, roomLayout: string): void {
+  mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
+  for (const folder of ['config', 'media/connectors', 'media/items', 'backups']) {
+    mkdirSync(join(dataDirectory, folder), { recursive: true, mode: 0o700 });
+  }
+
+  const layoutPath = join(dataDirectory, 'config', 'room_layout.json');
+  if (!existsSync(layoutPath)) {
+    const temporaryPath = layoutPath + '.tmp';
+    try {
+      writeFileSync(temporaryPath, roomLayout, { encoding: 'utf8', mode: 0o600, flush: true });
+      renameSync(temporaryPath, layoutPath);
+    } finally {
+      rmSync(temporaryPath, { force: true });
+    }
+  }
+}
+
+export function initializeDatabase(dataDirectory: string, seeds: Seeds): Database.Database {
+  ensureDataFolders(dataDirectory, seeds.roomLayout);
+  const db = new Database(join(dataDirectory, 'inventory.db'), { timeout: 5000 });
+
+  try {
+    const journalMode = db.pragma('journal_mode = WAL', { simple: true });
+    if (journalMode !== 'wal') {
+      throw new Error('SQLite could not enable WAL on the data directory.');
+    }
+    db.pragma('foreign_keys = ON');
+    // SQLite fires delete triggers for replaced rows only with recursive triggers enabled.
+    db.pragma('recursive_triggers = ON');
+    db.function('arabic_normalize', { deterministic: true }, (value: string | null) =>
+      normalizeArabic(value ?? ''),
+    );
+
+    db.transaction(() => {
+      const currentVersion = db.pragma('user_version', { simple: true });
+      if (currentVersion === databaseVersion) {
+        return;
+      }
+      if (currentVersion !== 0) {
+        throw new Error(`Unsupported SQLite schema version: ${currentVersion}`);
+      }
+
+      db.exec(seeds.schema);
+      seedConnectors(db, seeds.connectorCatalog);
+      db.exec(seeds.searchMigration);
+      db.pragma('user_version = 1');
+    }).immediate();
+
+    // Preparing MATCH verifies that the installed SQLite has a usable FTS5 index.
+    db.prepare('SELECT rowid FROM items_fts WHERE items_fts MATCH ? LIMIT 1').get('"inventory"');
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
