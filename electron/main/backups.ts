@@ -36,14 +36,14 @@ function maximum(name: string): number {
   return 0;
 }
 
-function readSchema(db: Database.Database): string {
-  return JSON.stringify({
+function readSchema(db: Database.Database) {
+  return {
     version: db.pragma('user_version', { simple: true }),
     application: db.pragma('application_id', { simple: true }),
     schema: db.prepare(`
       SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name
-    `).all(),
-  });
+    `).all() as { type: string; name: string; tbl_name: string; sql: string | null }[],
+  };
 }
 
 function collectReferencedPhotos(db: Database.Database): string[] {
@@ -55,7 +55,7 @@ function collectReferencedPhotos(db: Database.Database): string[] {
   `).all().map(row => (row as { path: string }).path);
 }
 
-function validatePayload(directory: string, schema: string, listed: Set<string>): void {
+function validatePayload(directory: string, schema: ReturnType<typeof readSchema>, listed: Set<string>): void {
   if (!listed.has(dbName) || !listed.has(layoutName)) throw invalid();
   const layout: unknown = JSON.parse(readFileSync(join(directory, layoutName), 'utf8'));
   if (!layout || typeof layout !== 'object' || Array.isArray(layout)) throw invalid();
@@ -73,7 +73,11 @@ function validatePayload(directory: string, schema: string, listed: Set<string>)
   });
   try {
     database.pragma('trusted_schema = OFF');
-    if (readSchema(database) !== schema) {
+    const received = readSchema(database);
+    const expected = schema.version === 3 && received.version === 2
+      ? { ...schema, version: 2, schema: schema.schema.filter(row => row.tbl_name !== 'item_fault_details') }
+      : schema;
+    if (JSON.stringify(received) !== JSON.stringify(expected)) {
       throw new Error('نسخة الجرد من إصدار آخر أو مخطط قاعدة البيانات غير مطابق.');
     }
     const checks = database.pragma('integrity_check') as Record<string, unknown>[];

@@ -14,7 +14,7 @@ import { emptyItem, parseItemDraft } from '../shared/item-workflows';
 
 const seed = (file: string) => readFileSync(join('resources', 'seed', file), 'utf8');
 const seeds = {
-  schema: seed('schema.sql'), searchMigration: seed('search-v1.sql'),
+  schema: seed('schema.sql'), searchMigration: seed('search-v1.sql'), loansAuditMigration: seed('loans-audit-v2.sql'),
   connectorCatalog: seed('connectors_42.json'), roomLayout: seed('room_layout.json'),
 };
 const photo = { kind: 'replace', dataUrl: 'data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAABwAQCdASoBAAEAAgA0JaACdAFAAAD+9FD1FFH//xaH9vP+DW0oAA==' } as const;
@@ -163,4 +163,30 @@ test('does not publish an export or stage a restore when final authorization is 
     await assert.rejects(stageRestore(db, dir, zip, revoke), /revoked/);
     assert.equal(existsSync(dir + '.restore-staged'), false);
   } finally { db.close(); }
+});
+
+test('accepts a genuine version 2 backup and upgrades it only at restart', async t => {
+  const parent = mkdtempSync(join(tmpdir(), 'al-amin-v2-restore-'));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const oldDir = join(parent, 'old');
+  const currentDir = join(parent, 'current');
+  const zip = join(parent, 'old.zip');
+  const old = initializeDatabase(oldDir, seeds);
+  try {
+    old.exec('DROP TABLE item_fault_details; PRAGMA user_version=2;');
+    old.prepare("INSERT INTO items (id, inventory_code, name, item_type, status, quantity) VALUES ('old','OLD','مادة سابقة','cable','faulty',1)").run();
+    await createBackup(old, oldDir, zip);
+  } finally { old.close(); }
+  const current = initializeDatabase(currentDir, seeds);
+  try {
+    await stageRestore(current, currentDir, zip);
+    assert.equal(getItemDetails(current, 'old'), null);
+  } finally { current.close(); }
+  const restored = openWithPendingRestore(currentDir, () => initializeDatabase(currentDir, seeds));
+  try {
+    assert.equal(restored.pragma('user_version', { simple: true }), 3);
+    const item = getItemDetails(restored, 'old');
+    assert.equal(item?.name, 'مادة سابقة');
+    assert.equal(item?.faultDescription, '');
+  } finally { restored.close(); }
 });

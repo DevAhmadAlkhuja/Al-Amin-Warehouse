@@ -321,5 +321,25 @@
     "name_en": "ATX 24-Pin",
     "category": "legacy_internal",
     "aliases": "مذربورد باور سبلاي"
-  }
+  },
+  {"id": "conn_s_video", "name_ar": "S-Video (4 سنون)", "name_en": "S-Video", "category": "video", "aliases": "سوبر فيديو mini din 4"},
+  {"id": "conn_scart", "name_ar": "SCART (21 سنًا)", "name_en": "SCART", "category": "video", "aliases": "سكارت بيريتل peritel"},
+  {"id": "conn_dvi_d", "name_ar": "DVI-D رقمي", "name_en": "DVI-D", "category": "video", "aliases": "ديفي اي رقمي single dual link"},
+  {"id": "conn_dvi_i", "name_ar": "DVI-I رقمي وتناظري", "name_en": "DVI-I", "category": "video", "aliases": "ديفي اي مدمج single dual link"},
+  {"id": "conn_usb3_b", "name_ar": "USB 3.0 Type-B", "name_en": "USB 3.0 Type-B", "category": "usb_data", "aliases": "طابعة ازرق سوبر سبيد superspeed"},
+  {"id": "conn_usb_internal_9", "name_ar": "USB 2.0 داخلي (9 سنون)", "name_en": "USB 2.0 9-pin header", "category": "usb_data", "aliases": "رأس لوحة أم فرونت بانل"},
+  {"id": "conn_iec_c13", "name_ar": "IEC C13", "name_en": "IEC C13", "category": "power", "aliases": "رأس كابل طاقة كمبيوتر", "has_male": false, "has_female": true},
+  {"id": "conn_iec_c14", "name_ar": "IEC C14", "name_en": "IEC C14", "category": "power", "aliases": "مدخل كمبيوتر كهرباء مصدر تغذية", "has_male": true, "has_female": false},
+  {"id": "conn_iec_c19", "name_ar": "IEC C19", "name_en": "IEC C19", "category": "power", "aliases": "رأس كابل طاقة سيرفر", "has_male": false, "has_female": true},
+  {"id": "conn_iec_c20", "name_ar": "IEC C20", "name_en": "IEC C20", "category": "power", "aliases": "مدخل مزود سيرفر كهرباء", "has_male": true, "has_female": false},
+  {"id": "conn_iec_c5", "name_ar": "IEC C5", "name_en": "IEC C5", "category": "power", "aliases": "رأس كابل ميكي", "has_male": false, "has_female": true},
+  {"id": "conn_iec_c6", "name_ar": "IEC C6", "name_en": "IEC C6", "category": "power", "aliases": "مدخل ميكي شاحن ثلاثي", "has_male": true, "has_female": false},
+  {"id": "conn_iec_c7", "name_ar": "IEC C7", "name_en": "IEC C7", "category": "power", "aliases": "رأس كابل رقم ثمانية", "has_male": false, "has_female": true},
+  {"id": "conn_iec_c8", "name_ar": "IEC C8", "name_en": "IEC C8", "category": "power", "aliases": "مدخل رقم ثمانية كهرباء", "has_male": true, "has_female": false},
+  {"id": "conn_rj12", "name_ar": "RJ12 (6P6C)", "name_en": "RJ12", "category": "network_fiber", "aliases": "هاتف ستة سنون 6p6c"},
+  {"id": "conn_fiber_mpo", "name_ar": "ألياف MPO / MTP", "name_en": "MPO / MTP", "category": "network_fiber", "aliases": "الياف متعددة m.t.p"},
+  {"id": "conn_mini_xlr4", "name_ar": "XLR صغير 4 سنون", "name_en": "Mini XLR 4-pin", "category": "audio_stage", "aliases": "ميني اكس ال ار TA4"},
+  {"id": "conn_sata_power", "name_ar": "طاقة SATA (15 سنًا)", "name_en": "SATA power", "category": "legacy_internal", "aliases": "باور ساتا تغذية هارد 15 pin"},
+  {"id": "conn_eps8", "name_ar": "طاقة المعالج EPS 8-pin", "name_en": "EPS 8-pin", "category": "legacy_internal", "aliases": "باور CPU ثمانية سنون"},
+  {"id": "conn_pcie8", "name_ar": "طاقة بطاقة PCIe 8-pin", "name_en": "PCIe 8-pin", "category": "legacy_internal", "aliases": "6+2 gpu باور كرت شاشة"}
 ]

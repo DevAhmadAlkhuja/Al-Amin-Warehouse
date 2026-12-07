@@ -8,7 +8,9 @@ export type FloorType = typeof floorTypes[number];
 export type SubType = typeof subTypes[number];
 export type LocationType = 'room' | FloorType | SubType;
 export interface RoomSize { widthMeters: number; depthMeters: number }
-export interface Footprint { x: number; y: number; w: number; h: number; elevation?: number; height?: number }
+export const roomWalls = ['north', 'east', 'south', 'west'] as const;
+export type RoomWall = typeof roomWalls[number];
+export interface Footprint { x: number; y: number; w: number; h: number; elevation?: number; height?: number; wall?: RoomWall }
 export interface RoomLocation {
   id: string;
   parentId: string | null;
@@ -56,10 +58,14 @@ export function parseRoomSize(input: unknown): RoomSize {
 }
 export function parseFootprint(input: unknown): Footprint {
   const shape = record(input);
+  const orientation = shape.wall === 'back_left' ? 'north' : shape.wall === 'back_right_corner' ? 'east'
+    : shape.wall === 'opposite_window' ? 'south' : shape.wall;
+  if (orientation !== undefined && !roomWalls.includes(orientation as RoomWall)) invalid();
   return { x: bounded(shape.x, 0, 10000), y: bounded(shape.y, 0, 10000),
     w: bounded(shape.w, 1, 10000), h: bounded(shape.h, 1, 10000),
     ...(shape.elevation === undefined ? {} : { elevation: bounded(shape.elevation, 0, 3) }),
-    ...(shape.height === undefined ? {} : { height: bounded(shape.height, .05, 3) }) };
+    ...(shape.height === undefined ? {} : { height: bounded(shape.height, .05, 3) }),
+    ...(orientation === undefined ? {} : { wall: orientation as RoomWall }) };
 }
 export function withinRoom(footprint: Footprint, size: RoomSize): boolean {
   return footprint.x + footprint.w <= size.widthMeters * 100 + 1e-8 &&
@@ -95,13 +101,17 @@ export function parseApprovedLayout(input: unknown): LayoutImport {
     const unit = record(value);
     const type = unit.type as FloorType;
     if (!floorTypes.includes(type)) invalid();
-    const shape = parseFootprint(unit);
+    // Legacy wall markers are architectural labels, not canonical editor values.
+    const { wall: legacyWall, ...geometry } = unit;
+    const shape = parseFootprint(geometry);
     if (shape.x + shape.w > 560 || shape.y + shape.h > 500) invalid();
     const caption = name(unit.name);
     const note = typeof unit.note === 'string' ? unit.note.trim().slice(0, 300) : null;
     const footprint: Footprint = {
       x: shape.x * size.widthMeters / 5.6, y: shape.y * size.depthMeters / 5,
       w: shape.w * size.widthMeters / 5.6, h: shape.h * size.depthMeters / 5,
+      ...(legacyWall === 'back_left' ? { wall: 'north' } : legacyWall === 'back_right_corner' ? { wall: 'east' }
+        : legacyWall === 'opposite_window' ? { wall: 'south' } : {}),
       ...(/مكي[ّ]?ف|تكييف/u.test(caption) ? { elevation: 2.05, height: .42 }
         : /نافذة/u.test(caption) ? { elevation: .95, height: .95 } : {}),
     };

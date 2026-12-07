@@ -86,7 +86,7 @@ test('v2 upgrades an existing v1 database without changing its items or creating
   const migrated = initializeDatabase(dir,currentSeeds);
   try {
     migrated.function('inventory_actor',() => null);
-    assert.equal(migrated.pragma('user_version',{simple:true}),2);
+    assert.equal(migrated.pragma('user_version',{simple:true}),3);
     assert.equal(listAvailableAssets(migrated,'')[0]?.total,2);
     assert.equal(listAudit(migrated,{offset:0,entity:'all'}).records.length,0);
     checkoutAsset(migrated,create('demo-asset',1));

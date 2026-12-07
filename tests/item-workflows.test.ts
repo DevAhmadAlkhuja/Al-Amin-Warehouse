@@ -13,7 +13,7 @@ import { emptyItem, itemQrText, parseConnectorDraft, parseItemDraft, readItemQr 
 
 const seed = (file: string) => readFileSync(join('resources', 'seed', file), 'utf8');
 const seeds = {
-  schema: seed('schema.sql'), searchMigration: seed('search-v1.sql'),
+  schema: seed('schema.sql'), searchMigration: seed('search-v1.sql'), loansAuditMigration: seed('loans-audit-v2.sql'),
   connectorCatalog: seed('connectors_42.json'), roomLayout: seed('room_layout.json'),
 };
 const photo = { kind: 'replace', dataUrl: 'data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAABwAQCdASoBAAEAAgA0JaACdAFAAAD+9FD1FFH//xaH9vP+DW0oAA==' } as const;
@@ -110,4 +110,41 @@ test('validates QR commands and emits an escaped thermal label', async (t) => {
   assert.match(html, /52mm 31mm/);
   assert.match(html, /جهاز &lt;عرض&gt; &amp; معدات/);
   assert.equal((html.match(/class="label"/g) ?? []).length, 2);
+});
+
+test('upgrading a v2 inventory preserves records and adds exact connector choices and fault details', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'inventory-fault-migrate-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const db = initializeDatabase(dir, { ...seeds, connectorCatalog: JSON.stringify(
+    JSON.parse(seeds.connectorCatalog).slice(0, 45),
+  ) });
+  db.prepare("INSERT INTO items (id, inventory_code, name, item_type, status, quantity, notes) VALUES ('old','OLD','مادة سابقة','cable','faulty',1,'ملاحظة مستقلة')").run();
+  db.exec('DROP TABLE item_fault_details; PRAGMA user_version=2;');
+  db.close();
+
+  const upgraded = initializeDatabase(dir, seeds);
+  try {
+    assert.equal(upgraded.pragma('user_version', { simple: true }), 3);
+    const original = getItemDetails(upgraded, 'old')!;
+    assert.equal(original.notes, 'ملاحظة مستقلة');
+    assert.equal(original.faultDescription, '');
+    const updated = saveItem(upgraded, dir, parseItemDraft({
+      ...original, faultDescription: '  اتصال متقطع بطرف الكابل  ', ends: [
+        { connectorId: 'conn_iec_c13', side: 'A', gender: 'female', quantity: 1 },
+        { connectorId: 'conn_iec_c14', side: 'B', gender: 'male', quantity: 1 },
+      ],
+    }));
+    assert.equal(updated.faultDescription, 'اتصال متقطع بطرف الكابل');
+    assert.equal(updated.ends[0]?.connectorId, 'conn_iec_c13');
+    assert.throws(() => parseItemDraft({ ...emptyItem, name: 'مادة', faultDescription: 'a'.repeat(1201) }));
+    assert.throws(() => saveItem(upgraded, dir, parseItemDraft({
+      ...emptyItem, name: 'كابل غير مطابق', ends: [
+        { connectorId: 'conn_iec_c13', side: 'A', gender: 'male', quantity: 1 },
+      ],
+    })), /جنس الموصل/);
+  } finally { upgraded.close(); }
+
+  const reopened = initializeDatabase(dir, seeds);
+  try { assert.equal(getItemDetails(reopened, 'old')?.faultDescription, 'اتصال متقطع بطرف الكابل'); }
+  finally { reopened.close(); }
 });

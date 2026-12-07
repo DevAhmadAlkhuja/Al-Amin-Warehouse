@@ -30,3 +30,5 @@
 .room-form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .65rem; }
 .room-editor [role="alert"], .room-screen > [role="alert"] { color: #8d2932; }
 @media (max-width: 1160px) { .room-layout { grid-template-columns: minmax(0, 1fr); } }
+
+.room-model-note { margin: .55rem 0 0; color: #495760; font-size: .82rem; }

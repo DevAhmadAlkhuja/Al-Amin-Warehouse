@@ -138,6 +138,10 @@ function ItemRecord({ item }: { item: Details }) {
           <p className="detail-note">{item.locationId && byLocation.has(item.locationId)
             ? locationLabel(item.locationId, byLocation) : item.locationName ?? 'بلا موقع'}</p>
         </section>
+        {item.faultDescription && <section className="panel">
+          <div className="panel-heading"><h2>{item.status === 'working' ? 'وصف العطل السابق' : 'وصف العطل أو سبب الفحص'}</h2></div>
+          <p className="detail-note">{item.faultDescription}</p>
+        </section>}
         {item.notes && <section className="panel">
           <div className="panel-heading"><h2>الملاحظات</h2></div><p className="detail-note">{item.notes}</p>
         </section>}

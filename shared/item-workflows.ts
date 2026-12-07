@@ -35,6 +35,7 @@ export interface ItemDraft {
   serialNumber: string;
   assetNumber: string;
   notes: string;
+  faultDescription: string;
   photo: MediaChange;
   ends: ItemEndDraft[];
 }
@@ -66,7 +67,7 @@ export const emptyItem: ItemDraft = {
   id: null, revision: null, inventoryCode: '', name: '', itemType: 'cable', status: 'working',
   quantity: 1, locationId: null, lengthMeters: null, standard: '', signalDirection: null,
   signalNote: '', conversionType: null, maxSpec: '', brand: '', model: '', version: '', formFactor: '',
-  serialNumber: '', assetNumber: '', notes: '', photo: keepMedia, ends: [],
+  serialNumber: '', assetNumber: '', notes: '', faultDescription: '', photo: keepMedia, ends: [],
 };
 
 const invalid = () => { throw new Error('بيانات النموذج غير صالحة. راجع الحقول المطلوبة.'); };
@@ -140,7 +141,7 @@ export function parseItemDraft(input: unknown): ItemDraft {
       ? null : choice(x.conversionType, ['passive', 'active'] as const),
     maxSpec: word(x.maxSpec, 120), brand: word(x.brand, 120), model: word(x.model, 120),
     version: word(x.version, 120), formFactor: word(x.formFactor, 120), serialNumber: word(x.serialNumber, 120),
-    assetNumber: word(x.assetNumber, 120), notes: word(x.notes, 4000), photo: primaryPhoto, ends,
+    assetNumber: word(x.assetNumber, 120), notes: word(x.notes, 4000), faultDescription: word(x.faultDescription, 1200), photo: primaryPhoto, ends,
   };
 }
 

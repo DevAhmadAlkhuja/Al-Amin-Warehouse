@@ -26,7 +26,7 @@ export function ConnectorPicker({ title, value, onSelect, onClose, exactGender =
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
-  const [gender, setGender] = useState<ConnectorGender>(value?.gender ?? (exactGender ? 'male' : 'any'));
+  const [gender, setGender] = useState<ConnectorGender>(value?.gender ?? 'any');
   const [adding, setAdding] = useState(false);
   const [category, setCategory] = useState<ConnectorSearchHit['category'] | ''>('');
   const query = useQuery({ queryKey: ['connectors', text],
@@ -66,22 +66,26 @@ export function ConnectorPicker({ title, value, onSelect, onClose, exactGender =
               {connectorCategories.map((key) => <option key={key} value={key}>{connectorCategoryLabels[key]}</option>)}
             </select></label>
             <div className="segments" role="group" aria-label="جنس الموصل">
-              {genders.filter(option => !exactGender || option.id !== 'any').map((option) => <button key={option.id} type="button" aria-pressed={gender === option.id}
+              {genders.map((option) => <button key={option.id} type="button" aria-pressed={gender === option.id}
                 onClick={() => setGender(option.id)}>{option.label}</button>)}
             </div>
           </div>
         </div>
+        {exactGender && gender === 'any' && <p className="picker-gender-hint">بتقدر تختار «ذكر» للقابس أو «أنثى» للمأخذ. إذا ما حددت، الخيار بيبيّن النوع اللي رح يختاره.</p>}
         <div className="connector-options" aria-busy={query.isPending}>
           {query.isError && <p role="alert">تعذّر تحميل الموصلات. <button className="text-button" onClick={() => void query.refetch()}>إعادة المحاولة</button></p>}
           {query.isPending && <p>جارٍ البحث عن الموصلات…</p>}
           {connectors?.length === 0 && <p>لا توجد موصلات مطابقة.</p>}
-          {connectors?.map((connector) => <button type="button" className="connector-option" key={connector.id}
-            onClick={() => onSelect({ id: connector.id, gender })}>
-            <span className="connector-option-preview"><ConnectorThumbnail connector={connector} gender={gender} /></span>
+          {connectors?.map((connector) => {
+            const selectedGender = exactGender && gender === 'any' ? (connector.hasMale ? 'male' : 'female') : gender;
+            const form = selectedGender === 'male' ? 'قابس (ذكر)' : selectedGender === 'female' ? 'مأخذ (أنثى)' : '';
+            return <button type="button" className="connector-option" key={connector.id}
+            onClick={() => onSelect({ id: connector.id, gender: selectedGender })}>
+            <span className="connector-option-preview"><ConnectorThumbnail connector={connector} gender={selectedGender} /></span>
             <span className="connector-option-label"><strong>{connector.nameAr}</strong>
-              <small>{connectorCategoryLabels[connector.category]}</small></span>
+              <small>{[connectorCategoryLabels[connector.category], exactGender && form].filter(Boolean).join(' · ')}</small></span>
             {value?.id === connector.id && <Check size={17} aria-hidden />}
-          </button>)}
+          </button>; })}
         </div>
         <div className="picker-footer connector-footer">
           <button type="button" className="button primary-button" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> إضافة نوع موصل جديد</button>

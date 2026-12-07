@@ -181,7 +181,7 @@ export function RoomScreen({ initialLocationId = null }: { initialLocationId?: s
     Number.isFinite(draft.size.widthMeters) && Number.isFinite(draft.size.depthMeters) &&
     draft.size.widthMeters >= 1 && draft.size.depthMeters >= 1 ? draft.size : size;
   const previewUnits = draft?.kind === 'floor' && previewSize && Object.values(draft.footprint).every(
-    value => value === undefined || Number.isFinite(value),
+    value => value === undefined || typeof value === 'string' || Number.isFinite(value),
   ) && withinRoom(draft.footprint, previewSize) ? [
     ...units.filter(unit => unit.id !== draft.id),
     { id: draft.id ?? 'new-room-unit', name: draft.name || 'وحدة جديدة', type: draft.type,
@@ -225,6 +225,7 @@ export function RoomScreen({ initialLocationId = null }: { initialLocationId?: s
               locations={rows} selected={selected?.id ?? null} select={choose} fallback={plan} /></Suspense>
           </SceneBoundary> : plan}
         </div> : <p className="room-empty">{room ? 'أضف أبعاد الغرفة لتفعيل المعاينة.' : 'أضف غرفة أو استورد مخططاً محلياً للبدء.'}</p>}
+        {room && mode === '3d' && <p className="room-model-note">نموذج توضيحي مبني على المخطط المحفوظ. دوّر المشهد لرؤية جدار النافذة من الداخل.</p>}
         {room && <div className="room-caption">
           <span>{previewSize ? previewSize.widthMeters + ' × ' + previewSize.depthMeters + ' م' : 'أبعاد غير متاحة'} · {units.length} مواقع</span>
           <button type="button" className="button secondary-button" disabled={!canWrite || !!draft} onClick={() => edit(room)}>

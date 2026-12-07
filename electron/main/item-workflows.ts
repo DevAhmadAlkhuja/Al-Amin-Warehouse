@@ -16,8 +16,9 @@ export function getItemDetails(db: Database, id: string): ItemDetails | null {
       coalesce(i.max_spec, '') AS maxSpec, coalesce(i.brand, '') AS brand, coalesce(i.model, '') AS model,
       coalesce(i.version_gen, '') AS version, coalesce(i.form_factor, '') AS formFactor,
       coalesce(i.serial_number, '') AS serialNumber, coalesce(i.asset_number, '') AS assetNumber,
-      coalesce(i.notes, '') AS notes, i.image_path AS imagePath, i.last_checked_at AS lastCheckedAt
+      coalesce(i.notes, '') AS notes, coalesce(f.description, '') AS faultDescription, i.image_path AS imagePath, i.last_checked_at AS lastCheckedAt
     FROM items i LEFT JOIN locations l ON l.id = i.location_id
+    LEFT JOIN item_fault_details f ON f.item_id = i.id
     WHERE i.id = ? AND i.is_archived = 0
   `).get(id);
   if (!item) return null;
@@ -87,6 +88,12 @@ export function saveItem(db: Database, dataDir: string, draft: ItemDraft): ItemD
         model=excluded.model, version_gen=excluded.version_gen, form_factor=excluded.form_factor,
         serial_number=excluded.serial_number, asset_number=excluded.asset_number, notes=excluded.notes, image_path=excluded.image_path
     `).run(values);
+    if (draft.faultDescription) {
+      db.prepare(`INSERT INTO item_fault_details (item_id, description) VALUES (?, ?)
+        ON CONFLICT(item_id) DO UPDATE SET description=excluded.description`).run(id, draft.faultDescription);
+    } else {
+      db.prepare('DELETE FROM item_fault_details WHERE item_id = ?').run(id);
+    }
     db.prepare('DELETE FROM item_connectors WHERE item_id = ?').run(id);
     const insertEnd = db.prepare(`
       INSERT INTO item_connectors (id, item_id, connector_id, side, gender, end_quantity, zoom_img_path)

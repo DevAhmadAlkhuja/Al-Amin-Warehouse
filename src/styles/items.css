@@ -100,3 +100,9 @@
 .label-dialog-body { display: grid; gap: 12px; padding: 14px 16px; overflow: auto; }
 .sheet-preview { display: grid; justify-items: center; gap: 3px; padding: 12px; border: 1px solid var(--edge); background: #fff; border-radius: 10px; }
 .sheet-preview bdi { font-size: 12px; color: var(--slate); }
+
+.cable-quick-picks { display: grid; gap: .45rem; padding: 0 15px 14px; }
+.cable-quick-picks p { margin: 0; color: var(--muted); font-size: .85rem; }
+.cable-quick-buttons { display: flex; flex-wrap: wrap; gap: 7px; }
+.cable-quick-buttons .button { min-height: 36px; }
+.picker-gender-hint { margin: 0 15px 6px; font-size: .85rem; color: var(--muted); }

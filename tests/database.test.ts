@@ -34,7 +34,7 @@ test('initializes the exact schema, all catalog records and the bundled layout o
     assert.equal(db.pragma('foreign_keys', { simple: true }), 1);
     assert.deepEqual(getStatus(db), {
       database: 'ready', journalMode: 'wal', fullTextSearch: true,
-      counts: { items: 0, connectors: 45, locations: 18 },
+      counts: { items: 0, connectors: 65, locations: 18 },
     });
     assert.ok(searchConnectors(db, 'ميكي', 20).some((entry) => entry.id === 'conn_c5'));
     assert.ok(searchConnectors(db, 'اصفر', 20).some((entry) => entry.id === 'conn_rca'));
@@ -49,7 +49,7 @@ test('initializes the exact schema, all catalog records and the bundled layout o
   writeFileSync(layout, '{"roomName":"تعديل محلي"}');
   const reopened = initializeDatabase(dir, seeds);
   try {
-    assert.equal(count(reopened, 'connectors'), 45);
+    assert.equal(count(reopened, 'connectors'), 65);
     assert.equal(count(reopened, 'locations'), 18);
     assert.equal(searchConnectors(reopened, 'بديل محلي', 20)[0]?.id, 'conn_c5');
     assert.equal(readFileSync(layout, 'utf8'), '{"roomName":"تعديل محلي"}');

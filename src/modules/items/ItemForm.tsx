@@ -18,6 +18,15 @@ const typeOptions = [
   { type: 'device', label: 'جهاز', icon: Monitor },
   { type: 'consumable', label: 'مستهلكات', icon: Box },
 ] as const;
+const cablePresets = [
+  { title: 'HDMI إلى HDMI', from: 'conn_hdmi', to: 'conn_hdmi' },
+  { title: 'شبكة RJ45', from: 'conn_rj45', to: 'conn_rj45' },
+  { title: 'USB-C إلى USB-C', from: 'conn_usbc', to: 'conn_usbc' },
+  { title: 'USB-A إلى USB-C', from: 'conn_usba', to: 'conn_usbc' },
+  { title: 'USB للطابعة', from: 'conn_usba', to: 'conn_usbb' },
+  { title: 'تمديد HDMI', from: 'conn_hdmi', to: 'conn_hdmi', socket: true },
+] as const;
+
 const deviceFields = [
   ['brand','الشركة'], ['model','الموديل'], ['version','الإصدار أو الجيل'],
   ['formFactor','المقاس'], ['serialNumber','الرقم التسلسلي'], ['assetNumber','رقم الأصل'],
@@ -146,6 +155,13 @@ function ItemForm({ existing }: { existing?: ItemDetails }) {
                   <StatusBadge status={status} />
                 </button>)}
               </div>
+              {(draft.status === 'faulty' || draft.status === 'needs_check' || draft.faultDescription) && <label>
+                {draft.status === 'working' ? 'وصف العطل السابق' : 'وصف العطل أو سبب الفحص'}
+                <textarea value={draft.faultDescription} rows={3} maxLength={1200}
+                  placeholder="مثال: رأس HDMI مرتخٍ والصورة تنقطع عند تحريك الكابل"
+                  onChange={event => patch({ faultDescription: event.currentTarget.value })} />
+                <small>لتوثيق عطل قطعة واحدة من مجموعة، سجّلها بمادة منفصلة وكمية ١.</small>
+              </label>}
               {cableLike ? <>
                 <div className="form-row">
                   <label>الطول (م)<input type="number" step="any" min={0} max={1_000_000} value={draft.lengthMeters ?? ''}
@@ -189,6 +205,20 @@ function ItemForm({ existing }: { existing?: ItemDetails }) {
         </div>
         {(cableLike || draft.ends.length > 0) && <section className="panel item-ends">
           <div className="panel-heading"><h2><Cable size={18} aria-hidden /> أطراف المادة</h2></div>
+          {draft.itemType === 'cable' && draft.ends.length === 0 && <div className="cable-quick-picks">
+            <strong>كابلات شائعة</strong>
+            <p>اختيار سريع للطرفين. فيك تعدّل القابس أو المأخذ بعد الاختيار.</p>
+            <div className="cable-quick-buttons">
+              {cablePresets.map(preset => <button key={preset.title} type="button" className="button secondary-button"
+                onClick={() => setDraft(current => current.ends.length ? current : {
+                  ...current, name: current.name || preset.title,
+                  ends: [
+                    { id: null, side: 'A', gender: 'male', connectorId: preset.from, quantity: 1, photo: keepMedia },
+                    { id: null, side: 'B', gender: 'socket' in preset ? 'female' : 'male', connectorId: preset.to, quantity: 1, photo: keepMedia },
+                  ],
+                })}>{preset.title}</button>)}
+            </div>
+          </div>}
           {cableLike && <CableBuilder mode="both" first={first ? { id: first.connectorId, gender: first.gender } : null}
             second={last ? { id: last.connectorId, gender: last.gender } : null} byId={byConnector}
             onChoose={side => chooseFirst(side === 'a' ? 'A' : 'B')} />}

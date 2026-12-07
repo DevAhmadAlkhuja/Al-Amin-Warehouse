@@ -39,7 +39,7 @@ test('built desktop window renders RTL and runs inventory workflows offline thro
       hasRequire: typeof window.require !== 'undefined',
       hasIpc: typeof window.api.invoke !== 'undefined',
     }));
-    assert.equal(result.status.counts.connectors, 45);
+    assert.equal(result.status.counts.connectors, 65);
     assert.equal(result.status.journalMode, 'wal');
     assert.equal(result.status.fullTextSearch, true);
     assert.deepEqual(result.items, []);
@@ -183,6 +183,8 @@ async function verifyItemWorkflow(desktop, window, profile) {
   await window.getByRole('navigation').getByRole('button', { name: 'إضافة مادة', exact: true }).click();
   await window.getByLabel('اسم المادة').fill(name);
   await window.getByLabel('رمز الجرد').fill('TEST-PHASE-3');
+  await window.getByRole('button', { name: 'متعطّل', exact: true }).click();
+  await window.getByLabel('وصف العطل أو سبب الفحص').fill('انقطاع الإشارة عند الطرف الأول');
   await window.getByRole('button', { name: /^محوّل/ }).click();
   await window.getByLabel('الطول (م)', { exact: true }).fill('2.5');
   await window.getByLabel('اتجاه الإشارة').selectOption('unidirectional');
@@ -229,6 +231,7 @@ async function verifyItemWorkflow(desktop, window, profile) {
   await window.getByRole('button', { name: /^HDMI قياسي/ }).click();
   await window.getByRole('button', { name: 'حفظ المادة' }).click();
   await window.getByRole('heading', { name, exact: true }).waitFor();
+  await window.getByText('انقطاع الإشارة عند الطرف الأول', { exact: true }).waitFor();
 
   await window.getByRole('button', { name: /تكبير .*رأس اختبار محلي/ }).click();
   await window.getByRole('dialog').getByRole('img').waitFor();

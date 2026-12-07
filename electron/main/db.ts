@@ -13,7 +13,14 @@ export interface Seeds {
   loansAuditMigration?: string;
 }
 
-const databaseVersion = 2;
+const databaseVersion = 3;
+
+const itemFaultMigration = `
+  CREATE TABLE item_fault_details (
+    item_id TEXT PRIMARY KEY NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    description TEXT NOT NULL CHECK(length(trim(description)) BETWEEN 1 AND 1200)
+  ) WITHOUT ROWID;
+`;
 
 function seedConnectors(db: Database.Database, source: string): void {
   const catalog: unknown = JSON.parse(source);
@@ -22,8 +29,8 @@ function seedConnectors(db: Database.Database, source: string): void {
   }
 
   const insert = db.prepare(`
-    INSERT INTO connectors (id, name_ar, name_en, category, aliases_text, is_favorite)
-    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING
+    INSERT INTO connectors (id, name_ar, name_en, category, aliases_text, is_favorite, has_male, has_female)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING
   `);
   const seen = new Set<string>();
 
@@ -33,18 +40,19 @@ function seedConnectors(db: Database.Database, source: string): void {
     }
 
     const record = raw as Record<string, unknown>;
-    const { id, name_ar, name_en, category, aliases, is_favorite } = record;
+    const { id, name_ar, name_en, category, aliases, is_favorite, has_male = true, has_female = true } = record;
     if (
       typeof id !== 'string' || id.length === 0 || seen.has(id) ||
       typeof name_ar !== 'string' || name_ar.trim().length === 0 ||
       typeof name_en !== 'string' || !connectorCategories.some((value) => value === category) ||
-      typeof aliases !== 'string' || (is_favorite !== undefined && typeof is_favorite !== 'boolean')
+      typeof aliases !== 'string' || typeof has_male !== 'boolean' || typeof has_female !== 'boolean' ||
+      (!has_male && !has_female) || (is_favorite !== undefined && typeof is_favorite !== 'boolean')
     ) {
       throw new Error('Invalid or duplicate connector seed entry.');
     }
 
     seen.add(id);
-    insert.run(id, name_ar, name_en, category, aliases, Number(is_favorite === true));
+    insert.run(id, name_ar, name_en, category, aliases, Number(is_favorite === true), Number(has_male), Number(has_female));
   }
 }
 
@@ -88,7 +96,7 @@ export function initializeDatabase(dataDirectory: string, seeds: Seeds): Databas
       if (currentVersion === databaseVersion) {
         return;
       }
-      if (currentVersion !== 0 && currentVersion !== 1) {
+      if (currentVersion !== 0 && currentVersion !== 1 && currentVersion !== 2) {
         throw new Error(`Unsupported SQLite schema version: ${currentVersion}`);
       }
 
@@ -98,9 +106,14 @@ export function initializeDatabase(dataDirectory: string, seeds: Seeds): Databas
         db.exec(seeds.searchMigration);
         db.pragma('user_version = 1');
       }
-      if (seeds.loansAuditMigration) {
+      if (currentVersion < 2 && seeds.loansAuditMigration) {
         db.exec(seeds.loansAuditMigration);
         db.pragma('user_version = 2');
+      }
+      if (currentVersion === 2 || seeds.loansAuditMigration) {
+        db.exec(itemFaultMigration);
+        seedConnectors(db, seeds.connectorCatalog);
+        db.pragma('user_version = 3');
       }
     }).immediate();
 
