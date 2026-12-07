@@ -11,13 +11,13 @@
     "dev": "electron-vite dev",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && electron-vite build",
-    "start": "electron-vite preview",
+    "start": "npm run setup:electron && electron-vite preview",
     "test": "node scripts/run-tests.cjs",
-    "postinstall": "node -e \"require('electron')\"",
     "test:desktop": "node --test --test-concurrency=1 tests/desktop.smoke.cjs tests/room.desktop.cjs tests/reports.desktop.smoke.cjs tests/backups.desktop.cjs",
     "prepare:ml": "node scripts/prepare-ml.cjs",
     "dist:windows": "npm run prepare:ml && npm run build && electron-builder --win nsis --x64",
-    "dist:linux": "npm run prepare:ml && npm run build && electron-builder --linux AppImage --x64"
+    "dist:linux": "npm run prepare:ml && npm run build && electron-builder --linux AppImage --x64",
+    "setup:electron": "node -e \"require('electron')\""
   },
   "dependencies": {
     "@fontsource-variable/cairo": "^5.3.1",
