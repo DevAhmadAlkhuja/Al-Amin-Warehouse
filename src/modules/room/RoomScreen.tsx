@@ -228,7 +228,7 @@ export function RoomScreen({ initialLocationId = null }: { initialLocationId?: s
     <div className="room-layout">
       <section className="panel room-viewport" aria-label="معاينة المخطط">
         <div className="room-toolbar">
-          <label>الغرفة<select value={room?.id ?? ''} disabled={!!draft} onChange={event => {
+          <label>الغرفة<select aria-label="الغرفة" value={room?.id ?? ''} disabled={!!draft} onChange={event => {
             openRoom(event.currentTarget.value);
           }}><option value="" disabled>لا توجد غرفة</option>
             {rooms.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
