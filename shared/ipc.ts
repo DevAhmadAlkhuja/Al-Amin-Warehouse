@@ -1,7 +1,14 @@
+import type { Branding, InventoryLocation, InventoryPage, InventoryRequest, Overview } from './inventory';
+
 export const channels = {
   status: 'app:status',
   searchItems: 'items:search',
   searchConnectors: 'connectors:search',
+  listItems: 'items:list',
+  listLocations: 'locations:list',
+  overview: 'overview:read',
+  branding: 'branding:read',
+  pickLogo: 'branding:pick-logo',
 } as const;
 
 export const connectorCategories = [
@@ -47,7 +54,10 @@ export interface ConnectorSearchHit {
 
 export interface InventoryApi {
   app: { status(): Promise<AppStatus> };
-  items: { search(request: SearchRequest): Promise<ItemSearchHit[]> };
+  items: { search(request: SearchRequest): Promise<ItemSearchHit[]>; list(request: InventoryRequest): Promise<InventoryPage> };
+  locations: { list(): Promise<InventoryLocation[]> };
+  overview: { read(): Promise<Overview> };
+  branding: { read(): Promise<Branding>; pickLogo(): Promise<Branding | null> };
   connectors: { search(request: SearchRequest): Promise<ConnectorSearchHit[]> };
 }
 

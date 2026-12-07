@@ -99,11 +99,12 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   void app.whenReady().then(async () => {
-    db = initializeDatabase(join(app.getPath('userData'), 'IT-Inventory-Data'), {
+    const dataDirectory = join(app.getPath('userData'), 'IT-Inventory-Data');
+    db = initializeDatabase(dataDirectory, {
       schema, searchMigration, connectorCatalog, roomLayout,
     });
     setupSession();
-    registerInventoryIpc(db, () => mainWindow, rendererUrl);
+    registerInventoryIpc(db, () => mainWindow, rendererUrl, dataDirectory);
     await openWindow();
   }).catch(handleStartupError);
 }

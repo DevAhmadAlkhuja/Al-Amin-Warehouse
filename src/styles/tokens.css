@@ -1,0 +1,16 @@
+:root {
+  --brand-dark: #002623;
+  --brand-deep: #063934;
+  --brand-teal: #0f8c78;
+  --brand-accent: #126e70;
+  --gold: #d4af37;
+  --gold-muted: #b9a779;
+  --canvas: #faf8f5;
+  --surface: #fff;
+  --edge: #e5e0d5;
+  --slate: #495760;
+  --muted: #64746e;
+  --ink: #092d28;
+  --shadow: 0 2px 6px #00262309;
+  --radius: 13px;
+}

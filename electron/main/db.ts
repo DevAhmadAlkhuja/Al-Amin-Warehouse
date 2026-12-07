@@ -48,7 +48,7 @@ function seedConnectors(db: Database.Database, source: string): void {
 
 function ensureDataFolders(dataDirectory: string, roomLayout: string): void {
   mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
-  for (const folder of ['config', 'media/connectors', 'media/items', 'backups']) {
+  for (const folder of ['config', 'media/connectors', 'media/items', 'media/fonts', 'backups']) {
     mkdirSync(join(dataDirectory, folder), { recursive: true, mode: 0o700 });
   }
 
