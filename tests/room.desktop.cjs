@@ -37,6 +37,7 @@ test('offline room editor and inspector persist data through the installed Elect
     await window.getByRole('region', { name: 'مواد الموقع' }).getByRole('button', { name: 'تعديل', exact: true }).click();
     await window.getByLabel('اسم الموقع').fill('خزانة فحص المتانة');
     await window.getByLabel('من الحافة اليسرى (سم)').fill('87');
+    await window.getByLabel('اتجاه العنصر قرب الحائط').selectOption('west');
     await window.getByRole('button', { name: 'حفظ المخطط' }).click();
     await window.getByRole('heading', { name: 'خزانة فحص المتانة' }).waitFor();
     await window.reload();
@@ -44,14 +45,34 @@ test('offline room editor and inspector persist data through the installed Elect
     assert.equal(await window.evaluate(async () => (await window.api.room.read()).locations.find(
       row => row.id === 'sample_cabinet',
     ).footprint.x), 87);
+    assert.equal(await window.evaluate(async () => (await window.api.room.read()).locations.find(
+      row => row.id === 'sample_cabinet',
+    ).footprint.wall), 'west');
     await desktop.evaluate(({ dialog }, path) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
     }, fixture);
     await window.getByRole('button', { name: 'استيراد مخطط محلي' }).click();
     await window.getByRole('option', { name: 'مختبر استيراد تجريبي' }).waitFor({ state: 'attached' });
+    const roomChoice = window.getByLabel('الغرفة', { exact: true });
+    const realRoom = await window.getByRole('option', { name: 'مختبر استيراد تجريبي' }).getAttribute('value');
+    assert.ok(realRoom && realRoom !== 'sample_room');
+    assert.equal(await roomChoice.inputValue(), realRoom);
+    await window.getByRole('button', { name: 'النظرة العامة', exact: true }).click();
+    await window.getByRole('button', { name: 'خريطة الغرفة', exact: true }).click();
+    await roomChoice.locator('option[value="' + realRoom + '"]').waitFor({ state: 'attached' });
+    assert.equal(await roomChoice.inputValue(), realRoom);
+    await window.reload();
+    await window.getByRole('button', { name: 'خريطة الغرفة', exact: true }).click();
+    await roomChoice.locator('option[value="' + realRoom + '"]').waitFor({ state: 'attached' });
+    assert.equal(await roomChoice.inputValue(), realRoom);
     await window.getByRole('complementary', { name: 'محرّر وبيانات الموقع' }).getByRole('button', { name: 'خزانة مستوردة' }).click();
     await window.getByRole('button', { name: 'رف مستورد' }).click();
     await window.getByRole('heading', { name: 'رف مستورد', exact: true }).waitFor();
+    assert.equal(await roomChoice.inputValue(), realRoom);
+    await window.getByRole('button', { name: 'النظرة العامة', exact: true }).click();
+    await window.getByRole('button', { name: 'خريطة الغرفة', exact: true }).click();
+    await roomChoice.locator('option[value="sample_room"]').waitFor({ state: 'attached' });
+    assert.equal(await roomChoice.inputValue(), 'sample_room');
     const label = join(profile, 'rack-label.pdf');
     await desktop.evaluate(({ dialog }, path) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: path });
@@ -63,6 +84,9 @@ test('offline room editor and inspector persist data through the installed Elect
     assert.equal(readFileSync(label).subarray(0, 5).toString(), '%PDF-');
     await window.getByRole('button', { name: 'عرض الجرد في هذا الموقع' }).click();
     await window.getByRole('heading', { name: 'الجرد والبحث بالكابلات' }).waitFor();
+    await window.getByRole('button', { name: 'خريطة الغرفة', exact: true }).click();
+    await roomChoice.selectOption('sample_room');
+    await window.getByRole('button', { name: 'النظرة العامة', exact: true }).click();
     await window.evaluate(id => {
       document.activeElement?.blur();
       const token = 'warehouse:location:' + encodeURIComponent(id);
@@ -71,6 +95,11 @@ test('offline room editor and inspector persist data through the installed Elect
       }
     }, locationId);
     await window.getByRole('heading', { name: 'رف مستورد', exact: true }).waitFor();
+    assert.equal(await roomChoice.inputValue(), realRoom);
+    await window.getByRole('button', { name: 'النظرة العامة', exact: true }).click();
+    await window.getByRole('button', { name: 'خريطة الغرفة', exact: true }).click();
+    await roomChoice.locator('option[value="sample_room"]').waitFor({ state: 'attached' });
+    assert.equal(await roomChoice.inputValue(), 'sample_room');
   } finally {
     try { await desktop?.close(); } finally { rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 }); }
   }

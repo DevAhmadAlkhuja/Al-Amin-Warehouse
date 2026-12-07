@@ -2,10 +2,11 @@ import { useLocalUser } from '../accounts/AccountsScreen';
 import { Box, Map as MapIcon, Pencil, Plus, RotateCcw, Upload } from 'lucide-react';
 import { Component, lazy, Suspense, useState, type FormEvent, type PointerEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { floorTypes, subTypes, withinRoom, type FloorType, type Footprint, type RoomDraft,
+import { floorTypes, roomWalls, subTypes, withinRoom, type RoomWall, type FloorType, type Footprint, type RoomDraft,
   type RoomLocation, type RoomSize, type SubType } from '../../../shared/room';
 import { defaultInventory } from '../../../shared/inventory';
 import { useInventoryUi } from '../../inventoryUi';
+import { readRoomChoice, resolveRoom, rootRoomOf, storeRoomChoice } from './roomSelection';
 import '../../styles/room.css';
 
 const RoomScene = lazy(async () => ({ default: (await import('./RoomScene')).RoomScene }));
@@ -14,6 +15,7 @@ const typeLabels: Record<RoomLocation['type'], string> = {
   drawers: 'وحدة أدراج', devices_zone: 'منطقة أجهزة', cables_zone: 'منطقة كابلات', wall_feature: 'عنصر جداري',
   shelf: 'رف', drawer: 'درج', box: 'صندوق', top_surface: 'سطح علوي',
 };
+const wallLabels: Record<RoomWall, string> = { north: 'الخلفي', east: 'الأيمن', south: 'الأمامي', west: 'الأيسر' };
 const defaultSize: RoomSize = { widthMeters: 5, depthMeters: 4 };
 const defaultFootprint: Footprint = { x: 10, y: 10, w: 70, h: 45 };
 const errorText = (error: Error) => error.message.replace(/^Error invoking remote method '[^']+': Error: /u, '');
@@ -103,7 +105,17 @@ function Editor({ draft, set, submit, cancel, busy, error }: {
             set({ ...draft, footprint: { ...draft.footprint, [key]:
               Number.isNaN(value) && (key === 'height' || key === 'elevation') ? undefined : value } });
           }} /></label>)}
-    </div><small>اختر المسقط ثنائي الأبعاد لتحريك الوحدة المحدّدة بالسحب.</small></>;
+    </div>
+      <label>اتجاه العنصر قرب الحائط
+        <select value={draft.footprint.wall ?? ''} onChange={event => {
+          const wall = roomWalls.find(value => value === event.currentTarget.value);
+          set({ ...draft, footprint: { ...draft.footprint, wall } });
+        }}>
+          <option value="">تلقائي حسب المخطط</option>
+          {roomWalls.map(wall => <option value={wall} key={wall}>{wallLabels[wall]}</option>)}
+        </select>
+      </label>
+      <small>الاتجاه بيتطبّق إذا كان العنصر قريب من الحائط المختار. استخدم المسقط لتحريكه إذا لزم.</small></>;
   }
   return <form className="room-editor" onSubmit={submit}>
     <h3>{draft.id ? 'تعديل الموقع' : 'موقع جديد'}</h3>
@@ -126,12 +138,14 @@ function Editor({ draft, set, submit, cancel, busy, error }: {
 }
 
 export function RoomScreen({ initialLocationId = null }: { initialLocationId?: string | null }) {
-  const canWrite = useLocalUser()?.role !== 'viewer';
+  const user = useLocalUser();
+  const canWrite = Boolean(user && user.role !== 'viewer');
   const openInventory = useInventoryUi(state => state.openInventory);
   const openItem = useInventoryUi(state => state.openItem);
   const cache = useQueryClient();
   const map = useQuery({ queryKey: ['room'], queryFn: () => window.api.room.read() });
-  const [roomId, setRoomId] = useState('');
+  const [roomId, setRoomId] = useState<string | null>(null);
+  const [remembered] = useState(() => readRoomChoice(user?.id));
   const [selectedId, setSelectedId] = useState<string | null>(initialLocationId);
   const [mode, setMode] = useState<'3d' | '2d'>(() => webglReady() ? '3d' : '2d');
   const [camera, setCamera] = useState(0);
@@ -139,14 +153,20 @@ export function RoomScreen({ initialLocationId = null }: { initialLocationId?: s
   const [draft, setDraft] = useState<RoomDraft | null>(null);
   const rows = map.data?.locations ?? [];
   const rooms = rows.filter(row => row.type === 'room' && !row.parentId);
-  let parent = rows.find(row => row.id === initialLocationId);
-  for (let depth = 0; parent?.parentId && depth < 8; depth++) parent = rows.find(row => row.id === parent?.parentId);
-  const scannedRoom = parent?.type === 'room' ? parent : null;
-  const room = rooms.find(row => row.id === roomId) ?? scannedRoom ?? rooms[0];
+  const scannedRoom = rootRoomOf(rows, initialLocationId);
+  const room = resolveRoom(rooms, roomId, scannedRoom?.id ?? null, remembered);
+  function openRoom(id: string) {
+    setRoomId(id);
+    setSelectedId(null);
+    setViewpoint('overview');
+    storeRoomChoice(user?.id, id);
+  }
   const label = useMutation({ mutationFn: (id: string) => window.api.room.saveLabel(id) });
   const size = room?.size;
   const units = rows.filter(row => row.parentId === room?.id);
-  const selected = rows.find(row => row.id === selectedId);
+  const selected = rows.find(row => row.id === selectedId && !!room && (
+    row.id === room.id || row.parentId === room.id || units.some(unit => unit.id === row.parentId)
+  ));
   const selectedUnit = units.find(unit => unit.id === selected?.id || unit.id === selected?.parentId);
   const parts = rows.filter(row => row.parentId === selectedUnit?.id);
   const items = useQuery({ queryKey: ['room-items', selected?.id], enabled: Boolean(selected),
@@ -158,13 +178,13 @@ export function RoomScreen({ initialLocationId = null }: { initialLocationId?: s
   const save = useMutation({ mutationFn: (data: RoomDraft) => window.api.room.save(data),
     onSuccess: async result => {
       const value = result.plan.locations.find(row => row.id === result.id);
-      if (value?.type === 'room') { setRoomId(result.id); setSelectedId(null); }
+      if (value?.type === 'room') openRoom(result.id);
       else setSelectedId(result.id);
       setDraft(null);
       await afterWrite(result);
     } });
   const imported = useMutation({ mutationFn: () => window.api.room.importLayout(), onSuccess: async result => {
-    if (result) { setRoomId(result.id); setSelectedId(null); setDraft(null); await afterWrite(result); }
+    if (result) { openRoom(result.id); setDraft(null); await afterWrite(result); }
   } });
   function begin(value: RoomDraft) { if (!canWrite) return; save.reset(); setDraft(value); }
   function edit(location: RoomLocation) {
@@ -209,7 +229,7 @@ export function RoomScreen({ initialLocationId = null }: { initialLocationId?: s
       <section className="panel room-viewport" aria-label="معاينة المخطط">
         <div className="room-toolbar">
           <label>الغرفة<select value={room?.id ?? ''} disabled={!!draft} onChange={event => {
-            setRoomId(event.currentTarget.value); setSelectedId(null);
+            openRoom(event.currentTarget.value);
           }}><option value="" disabled>لا توجد غرفة</option>
             {rooms.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
           <div className="segments" role="group" aria-label="طريقة عرض المخطط">
