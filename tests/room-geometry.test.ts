@@ -45,3 +45,12 @@ test('shell leaves the window and door apertures open while retaining the surrou
   assert.equal(blocks(north, door.x, 2.35), true);
   assert.equal(blocks(north, 2, 1.4), true);
 });
+
+test('devices beside a window stay on the floor, including layouts imported by older versions', () => {
+  const towers = model('أجهزة تحت النافذة', 'devices_zone', { x: 8, y: 440, w: 105, h: 60, elevation: .95, height: .95 });
+  assert.equal(towers.model, 'towers');
+  assert.equal(towers.elevation, 0);
+  assert.equal(towers.height, .48);
+  const measured = model('أجهزة تحت النافذة', 'devices_zone', { x: 8, y: 440, w: 105, h: 60, elevation: .25, height: .43, wall: 'south' });
+  assert.equal(measured.elevation, .25);
+});

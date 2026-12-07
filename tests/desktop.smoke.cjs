@@ -134,6 +134,7 @@ test('built desktop window renders RTL and runs inventory workflows offline thro
     await window.getByRole('button', { name: 'النظرة العامة', exact: true }).click();
     await window.getByRole('heading', { name: 'الفحص والصيانة' }).waitFor();
     await window.locator('.inspection-list').getByText('متعطّل', { exact: true }).waitFor();
+    await verifyCableQuickPick(window);
     await verifyItemWorkflow(desktop, window, profile);
     await verifyCustodyWorkflow(window);
     const roles = await window.evaluate(async () => {
@@ -258,10 +259,13 @@ async function verifyItemWorkflow(desktop, window, profile) {
 
   await window.getByRole('button', { name: 'تعديل المادة' }).click();
   await window.getByLabel('الكمية').fill('7');
+  await window.getByRole('button', { name: 'شغّال', exact: true }).click();
   await window.getByRole('button', { name: 'حفظ المادة' }).click();
   await window.getByRole('heading', { name, exact: true }).waitFor();
   const item = await window.evaluate(async name => (await window.api.items.list({ text: name })).rows[0], name);
   assert.equal(item.quantity, 7);
+  assert.equal(item.status, 'working');
+  await window.getByText('انقطاع الإشارة عند الطرف الأول', { exact: true }).waitFor();
   const nav = window.getByRole('navigation');
   await nav.getByRole('button', { name: 'الجرد والبحث', exact: true }).click();
   await window.getByRole('heading', { name: 'الجرد والبحث بالكابلات' }).waitFor();
@@ -272,4 +276,18 @@ async function verifyItemWorkflow(desktop, window, profile) {
     }
   }, 'AL-AMIN:ITEM:' + encodeURIComponent(item.id));
   await window.getByRole('heading', { name, exact: true }).waitFor();
+}
+
+async function verifyCableQuickPick(window) {
+  const nav = window.getByRole('navigation');
+  await nav.getByRole('button', { name: 'إضافة مادة', exact: true }).click();
+  await window.getByRole('button', { name: 'تمديد HDMI', exact: true }).click();
+  await window.getByLabel('رمز الجرد').fill('TEST-HDMI-SOCKET');
+  await window.getByRole('button', { name: 'حفظ المادة' }).click();
+  await window.getByRole('heading', { name: 'تمديد HDMI', exact: true }).waitFor();
+  const ends = await window.evaluate(async () => {
+    const row = (await window.api.items.list({ text: 'TEST-HDMI-SOCKET' })).rows[0];
+    return (await window.api.items.details(row.id)).ends.map(end => [end.side, end.connectorId, end.gender]);
+  });
+  assert.deepEqual(ends, [['A', 'conn_hdmi', 'male'], ['B', 'conn_hdmi', 'female']]);
 }

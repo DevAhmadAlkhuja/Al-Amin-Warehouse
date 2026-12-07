@@ -112,8 +112,8 @@ export function parseApprovedLayout(input: unknown): LayoutImport {
       w: shape.w * size.widthMeters / 5.6, h: shape.h * size.depthMeters / 5,
       ...(legacyWall === 'back_left' ? { wall: 'north' } : legacyWall === 'back_right_corner' ? { wall: 'east' }
         : legacyWall === 'opposite_window' ? { wall: 'south' } : {}),
-      ...(/مكي[ّ]?ف|تكييف/u.test(caption) ? { elevation: 2.05, height: .42 }
-        : /نافذة/u.test(caption) ? { elevation: .95, height: .95 } : {}),
+      ...(type === 'wall_feature' && /مكي[ّ]?ف|تكييف/u.test(caption) ? { elevation: 2.05, height: .42 }
+        : type === 'wall_feature' && /نافذة/u.test(caption) ? { elevation: .95, height: .95 } : {}),
     };
     const children = unit.sublocations ?? [];
     if (!Array.isArray(children) || children.length > 50) invalid();

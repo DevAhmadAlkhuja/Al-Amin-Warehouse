@@ -40,11 +40,13 @@ export function unitGeometry(location: RoomLocation, size: RoomSize) {
   const closest = wallSides.reduce((a, b) => gaps[b] + 1e-8 < gaps[a] ? b : a);
   const preferred = width >= depth ? (gaps.north < gaps.south ? 'north' : 'south')
     : (gaps.west < gaps.east ? 'west' : 'east');
-  const nearest = area.wall ?? (gaps[preferred] - gaps[closest] <= .05 ? preferred : closest);
   const wallMounted = model === 'door' || model === 'window' || model === 'ac';
   // A wall-mounted feature moved deep into a room remains editable rather than silently snapping
   // to a distant wall. The plan's coordinates are stored unchanged.
-  const wall = gaps[nearest] <= (wallMounted ? .2 : .43) ? nearest : null;
+  const limit = wallMounted ? .2 : .43;
+  const nearest = area.wall && gaps[area.wall] <= limit ? area.wall
+    : gaps[preferred] - gaps[closest] <= .05 ? preferred : closest;
+  const wall = gaps[nearest] <= limit ? nearest : null;
   const rotated = wall === 'east' || wall === 'west';
   let x = left + width / 2 - roomWidth / 2;
   let z = back + depth / 2 - roomDepth / 2;
@@ -54,10 +56,13 @@ export function unitGeometry(location: RoomLocation, size: RoomSize) {
     if (wall === 'east') x = roomWidth / 2;
     if (wall === 'west') x = -roomWidth / 2;
   }
-  const elevation = area.elevation ?? (model === 'window' ? .95 : model === 'ac' ? 2.05 : 0);
+  // Old imports used the caption alone to apply window height to nearby device groups.
+  const legacyWindowHeight = model === 'towers' && /نافذ/u.test(text(location.name)) &&
+    area.elevation === .95 && area.height === .95 && !area.wall;
+  const elevation = legacyWindowHeight ? 0 : area.elevation ?? (model === 'window' ? .95 : model === 'ac' ? 2.05 : 0);
   return { model, wall, x, z, width: rotated ? depth : width, depth: wallMounted && wall
     ? model === 'ac' ? .24 : .095 : rotated ? width : depth,
-    height: area.height ?? heights[model], elevation, angle: wall ? wallAngles[wall] : 0 };
+    height: legacyWindowHeight ? heights[model] : area.height ?? heights[model], elevation, angle: wall ? wallAngles[wall] : 0 };
 }
 
 type UnitGeometry = NonNullable<ReturnType<typeof unitGeometry>>;
