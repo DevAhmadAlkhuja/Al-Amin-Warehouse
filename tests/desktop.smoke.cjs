@@ -35,7 +35,7 @@ test('built desktop window renders RTL and runs inventory workflows offline thro
     const result = await window.evaluate(async () => ({
       status: await window.api.app.status(),
       items: await window.api.items.search({ text: 'جهاز' }),
-      connector: (await window.api.connectors.search({ text: 'ميكي' }))[0]?.id,
+      connectors: (await window.api.connectors.search({ text: 'ميكي' })).map(({ id, hasMale, hasFemale }) => ({ id, hasMale, hasFemale })),
       hasRequire: typeof window.require !== 'undefined',
       hasIpc: typeof window.api.invoke !== 'undefined',
     }));
@@ -43,7 +43,9 @@ test('built desktop window renders RTL and runs inventory workflows offline thro
     assert.equal(result.status.journalMode, 'wal');
     assert.equal(result.status.fullTextSearch, true);
     assert.deepEqual(result.items, []);
-    assert.equal(result.connector, 'conn_c5');
+    assert.ok(result.connectors.some(connector => connector.id === 'conn_c5')); // Preserve existing item links.
+    assert.deepEqual(result.connectors.find(connector => connector.id === 'conn_iec_c5'),
+      { id: 'conn_iec_c5', hasMale: false, hasFemale: true });
     assert.equal(result.hasRequire, false);
     assert.equal(result.hasIpc, false);
     assert.deepEqual(requests.filter((url) => /^(https?|wss?):/i.test(url)), []);
