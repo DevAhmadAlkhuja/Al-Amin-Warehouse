@@ -20,8 +20,9 @@ async function verifyCustodyWorkflow(window) {
   await dialog.getByRole('button', { name: 'تأكيد التسليم' }).click();
   await window.getByText('سُجلت الإعارة وحُجزت الكمية.').waitFor();
   let assets = await window.evaluate(() => window.api.custody.available('TEST-PHASE-3'));
-  assert.equal(assets[0]?.available, 5);
-  assert.equal(assets[0]?.total, 7);
+  // The earlier split left six working units on this SKU, two now reserved.
+  assert.equal(assets[0]?.available, 4);
+  assert.equal(assets[0]?.total, 6);
 
   await window.reload();
   await window.getByText('قاعدة البيانات المحلية جاهزة').waitFor();
@@ -34,7 +35,7 @@ async function verifyCustodyWorkflow(window) {
   await window.getByRole('row').filter({ hasText: borrower }).waitFor();
 
   assets = await window.evaluate(() => window.api.custody.available('TEST-PHASE-3'));
-  assert.equal(assets[0]?.available, 7);
+  assert.equal(assets[0]?.available, 6);
   await navigation.getByRole('button', { name: 'سجل العمليات', exact: true }).click();
   await window.getByRole('heading', { name: 'سجل التدقيق', exact: true }).waitFor();
   await window.getByLabel('نوع السجل').selectOption('loan');

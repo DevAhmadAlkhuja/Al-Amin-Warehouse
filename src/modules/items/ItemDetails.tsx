@@ -74,7 +74,7 @@ function SplitStockDialog({ item, onClose, onSplit }: {
   });
   const close = () => { if (!split.isPending) onClose(); };
   return <Modal title="فصل قطعة من المخزون" onClose={close}>
-    <form className="label-dialog-body" onSubmit={(event) => {
+    <form className="label-dialog-body stock-split" onSubmit={(event) => {
       event.preventDefault();
       if (!split.isPending && faultDescription.trim()) split.mutate();
     }}>
@@ -176,7 +176,7 @@ function ItemRecord({ item }: { item: Details }) {
             {properties.map(([label, value]) => <div key={label}><dt>{label}</dt><dd><bdi>{value}</bdi></dd></div>)}
           </dl>
           {canWrite && item.status === 'working' && item.quantity > 1 &&
-            <button type="button" className="button secondary-button" onClick={() => setShowSplit(true)}>
+            <button type="button" className="button secondary-button stock-split-trigger" onClick={() => setShowSplit(true)}>
               <Scissors size={16} aria-hidden /> فصل قطعة معطّلة أو للفحص
             </button>}
         </section>
