@@ -3,7 +3,7 @@ import type { RoomApi } from './room';
 import type { CustodyApi, AuditApi } from './custody';
 import type { BackupApi } from './backups';
 import type { ReportFilters, ReportPreview, ReportRequest, ReportResult } from './reports';
-import type { ConnectorDraft, ItemDetails, ItemDraft, LabelRequest } from './item-workflows';
+import type { ConnectorDraft, ItemDetails, ItemDraft, LabelRequest, StockSplitRequest } from './item-workflows';
 import type { Branding, InventoryLocation, InventoryPage, InventoryRequest, Overview } from './inventory';
 
 export const channels = {
@@ -19,6 +19,7 @@ export const channels = {
   pickLogo: 'branding:pick-logo',
   getItem: 'items:details',
   saveItem: 'items:save',
+  splitStockUnit: 'items:split-stock-unit',
   createConnector: 'connectors:create',
   lookupConnectors: 'connectors:lookup',
   readMedia: 'media:read',
@@ -84,6 +85,7 @@ export interface InventoryApi {
     list(request: InventoryRequest): Promise<InventoryPage>;
     details(id: string): Promise<ItemDetails | null>;
     save(draft: ItemDraft): Promise<ItemDetails>;
+    splitStockUnit(request: StockSplitRequest): Promise<ItemDetails>;
   };
   locations: { list(): Promise<InventoryLocation[]> };
   overview: { read(): Promise<Overview> };

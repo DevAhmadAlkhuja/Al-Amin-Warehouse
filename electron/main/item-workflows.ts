@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from 'better-sqlite3';
 import type { ConnectorSearchHit } from '../../shared/ipc';
-import type { ConnectorDraft, ItemDetails, ItemDraft } from '../../shared/item-workflows';
+import type { ConnectorDraft, ItemDetails, ItemDraft, StockSplitRequest } from '../../shared/item-workflows';
 import { normalizeArabic } from '../../src/utils/arabicNormalize';
 import { withMediaTransaction, discardUnusedMedia } from './media';
 
@@ -112,6 +112,61 @@ export function saveItem(db: Database, dataDir: string, draft: ItemDraft): ItemD
   }).immediate());
   discardUnusedMedia(db, dataDir, obsolete);
   return result;
+}
+
+export function splitStockUnit(db: Database, request: StockSplitRequest): ItemDetails {
+  return db.transaction(() => {
+    const current = db.prepare<[string], { revision: string; quantity: number; status: ItemDetails['status'];
+      itemType: ItemDetails['itemType']; reserved: number }>(`
+      SELECT i.updated_at AS revision,i.quantity,i.status,i.item_type AS itemType,coalesce((
+        SELECT sum(l.quantity) FROM loans l WHERE l.item_id=i.id AND l.returned_at IS NULL
+      ),0) AS reserved
+      FROM items i WHERE i.id=? AND i.is_archived=0
+    `).get(request.id);
+    // The revision is checked within the write lock, so replaying the same request cannot split twice.
+    if (!current || current.revision !== request.revision) {
+      throw new Error('تغيّرت المادة. افتحها من جديد قبل فصل القطعة.');
+    }
+    if (current.status !== 'working' || current.quantity < 2) {
+      throw new Error('لفصل قطعة، يجب أن يحتوي السجل على أكثر من قطعة شغّالة. للقطعة الواحدة استخدم تعديل المادة.');
+    }
+    if (current.quantity <= current.reserved) {
+      throw new Error('كل القطع معارة حالياً. لا توجد قطعة متاحة للفصل.');
+    }
+    const id = randomUUID();
+    const prefix = 'IT-' + prefixes[current.itemType] + '-';
+    const shortCode = prefix + id.slice(0, 8).toUpperCase();
+    const revision = new Date(Math.max(Date.now(), (Date.parse(current.revision) || 0) + 1)).toISOString();
+    const codeExists = db.prepare('SELECT 1 FROM items WHERE inventory_code=? COLLATE NOCASE');
+    const code = codeExists.get(shortCode) ? prefix + id.toUpperCase() : shortCode;
+    if (codeExists.get(code)) throw new Error('تعذّر تخصيص رمز جرد جديد. أعِد المحاولة.');
+
+    const quantity = current.quantity - 1;
+    db.prepare('UPDATE items SET quantity=?,updated_at=? WHERE id=?').run(quantity, revision, request.id);
+    // Copy stock specifications and location, not unique identifiers, attachments or prior notes.
+    db.prepare(`
+      INSERT INTO items (id,inventory_code,item_type,name,status,quantity,location_id,length_m,standard,
+        signal_direction,signal_note,conversion_type,max_spec,brand,model,version_gen,form_factor,updated_at)
+      SELECT ?,?,item_type,name,?,1,location_id,length_m,standard,
+        signal_direction,signal_note,conversion_type,max_spec,brand,model,version_gen,form_factor,?
+      FROM items WHERE id=?
+    `).run(id, code, request.condition, revision, request.id);
+    const insertEnd = db.prepare(`
+      INSERT INTO item_connectors (id,item_id,connector_id,side,gender,end_quantity) VALUES (?,?,?,?,?,?)
+    `);
+    const ends = db.prepare<[string], { connector_id: string; side: string; gender: string; end_quantity: number }>(
+      'SELECT connector_id,side,gender,end_quantity FROM item_connectors WHERE item_id=? ORDER BY rowid',
+    ).all(request.id);
+    for (const end of ends) insertEnd.run(randomUUID(), id, end.connector_id, end.side, end.gender, end.end_quantity);
+    db.prepare('INSERT INTO item_fault_details (item_id,description) VALUES (?,?)').run(id, request.faultDescription);
+    db.prepare(`
+      INSERT INTO audit_logs (id,user_id,entity_type,entity_id,action,diff_json)
+      VALUES (?,inventory_actor(),'item',?,'split_unit',?)
+    `).run(randomUUID(), request.id, JSON.stringify({
+      previousQuantity: current.quantity, quantity, splitItemId: id, splitCode: code, splitStatus: request.condition,
+    }));
+    return getItemDetails(db, id)!;
+  }).immediate();
 }
 
 export function createConnector(db: Database, dataDir: string, draft: ConnectorDraft): ConnectorSearchHit {

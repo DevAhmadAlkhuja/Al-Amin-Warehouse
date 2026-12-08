@@ -46,6 +46,7 @@ const api: InventoryApi = {
     list: (request) => ipcRenderer.invoke(channels.listItems, request),
     details: (id) => ipcRenderer.invoke(channels.getItem, id),
     save: (draft) => ipcRenderer.invoke(channels.saveItem, draft),
+    splitStockUnit: (request) => ipcRenderer.invoke(channels.splitStockUnit, request),
   },
   locations: { list: () => ipcRenderer.invoke(channels.listLocations) },
   overview: { read: () => ipcRenderer.invoke(channels.overview) },

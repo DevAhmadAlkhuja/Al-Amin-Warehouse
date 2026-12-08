@@ -2,8 +2,8 @@ import { writeFile } from 'node:fs/promises';
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import type { Database } from 'better-sqlite3';
 import { channels } from '../../../shared/ipc';
-import { parseConnectorDraft, parseItemDraft, parseItemId, parseLabelRequest } from '../../../shared/item-workflows';
-import { createConnector, getItemDetails, saveItem } from '../item-workflows';
+import { parseConnectorDraft, parseItemDraft, parseItemId, parseLabelRequest, parseStockSplit } from '../../../shared/item-workflows';
+import { createConnector, getItemDetails, saveItem, splitStockUnit } from '../item-workflows';
 import { renderLabelDocument, renderLabelSvg } from '../labels';
 import { readMedia } from '../media';
 import { makePhotoCutout } from '../photo-cutout';
@@ -31,6 +31,10 @@ export function registerWorkflows(
   ipcMain.handle(channels.saveItem, (event, raw: unknown) => {
     checkWrite(event);
     return saveItem(db, directory, parseItemDraft(raw));
+  });
+  ipcMain.handle(channels.splitStockUnit, (event, raw: unknown) => {
+    checkWrite(event);
+    return splitStockUnit(db, parseStockSplit(raw));
   });
   ipcMain.handle(channels.createConnector, (event, raw: unknown) => {
     checkWrite(event);

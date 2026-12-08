@@ -10,7 +10,7 @@ const entities = {
   all: 'كل العمليات', item: 'المواد', connector: 'الموصلات', location: 'المواقع', loan: 'الإعارات والعهد', backup: 'النسخ الاحتياطية',
 } satisfies Record<AuditRequest['entity'],string>;
 const actions = {
-  create: 'إضافة', update: 'تعديل', archive: 'أرشفة', checkout: 'تسليم عهدة',
+  split_unit: 'فصل قطعة من المخزون', create: 'إضافة', update: 'تعديل', archive: 'أرشفة', checkout: 'تسليم عهدة',
   return: 'إرجاع عهدة', layout_update: 'تعديل المخطط', import: 'استيراد مخطط', backup: 'نسخ احتياطي', restore: 'استعادة نسخة',
 } as const;
 const conditions = { working: 'تعمل', needs_check: 'تحتاج فحصاً', faulty: 'معطّلة' } as const;
@@ -31,6 +31,10 @@ function detailsFor(entry: AuditEntry): string {
   const status = getLabel(conditions,values.returnCondition ?? values.status);
   const old = getLabel(conditions,values.previousStatus);
   if (status) descriptions.push(old && old !== status ? `الحالة من «${old}» إلى «${status}»` : `الحالة: ${status}`);
+  if (typeof values.splitCode === 'string') {
+    const condition = getLabel(conditions, values.splitStatus);
+    descriptions.push(`رمز القطعة المفصولة: ${values.splitCode}${condition ? ` (${condition})` : ''}`);
+  }
   return descriptions.join(' · ') || '—';
 }
 

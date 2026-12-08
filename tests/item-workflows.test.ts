@@ -4,12 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { initializeDatabase } from '../electron/main/db';
-import { createConnector, getItemDetails, saveItem } from '../electron/main/item-workflows';
+import { createConnector, getItemDetails, saveItem, splitStockUnit } from '../electron/main/item-workflows';
 import { readMedia, withMediaTransaction } from '../electron/main/media';
+import { checkoutAsset, listAvailableAssets, listLoans, listAudit } from '../electron/main/custody';
 import { listInventory } from '../electron/main/inventory';
 import { renderLabelDocument, renderLabelSvg } from '../electron/main/labels';
 import { defaultInventory } from '../shared/inventory';
-import { emptyItem, itemQrText, parseConnectorDraft, parseItemDraft, readItemQr } from '../shared/item-workflows';
+import { emptyItem, itemQrText, parseConnectorDraft, parseItemDraft, parseStockSplit, readItemQr } from '../shared/item-workflows';
 
 const seed = (file: string) => readFileSync(join('resources', 'seed', file), 'utf8');
 const seeds = {
@@ -147,4 +148,64 @@ test('upgrading a v2 inventory preserves records and adds exact connector choice
   const reopened = initializeDatabase(dir, seeds);
   try { assert.equal(getItemDetails(reopened, 'old')?.faultDescription, 'اتصال متقطع بطرف الكابل'); }
   finally { reopened.close(); }
+});
+
+test('splits one existing unit without inflating stock, touching loans or duplicating private identifiers or media', (t) => {
+  const { dir, db } = fixture(t);
+  const original = saveItem(db, dir, parseItemDraft({
+    ...emptyItem, name: 'كابل المخزون', quantity: 5, lengthMeters: 3, locationId: 'sample_cabinet_1',
+    serialNumber: 'original-serial', assetNumber: 'original-asset', notes: 'ملاحظة خاصة بالأصل',
+    faultDescription: 'فحص سابق للسجل الأصلي', photo,
+    ends: [{ connectorId: 'conn_hdmi', side: 'A', gender: 'male', quantity: 1, photo }],
+  }));
+  const loan = checkoutAsset(db, { itemId: original.id, borrowerName: 'مختبر', destination: 'قسم مختبر',
+    quantity: 3, expectedReturn: null, notes: '' });
+  const request = parseStockSplit({ id: original.id, revision: original.revision,
+    condition: 'faulty', faultDescription: '  طرف HDMI مكسور  ' });
+  const unit = splitStockUnit(db, request);
+  assert.notEqual(unit.inventoryCode, original.inventoryCode);
+  assert.equal(unit.name, original.name);
+  assert.equal(unit.quantity, 1);
+  assert.equal(unit.status, 'faulty');
+  assert.equal(unit.faultDescription, 'طرف HDMI مكسور');
+  assert.equal(unit.locationId, original.locationId);
+  assert.equal(unit.lengthMeters, 3);
+  assert.deepEqual([unit.serialNumber, unit.assetNumber, unit.notes, unit.imagePath], ['', '', '', null]);
+  assert.deepEqual(unit.ends.map(e => [e.connectorId, e.side, e.gender, e.quantity, e.imagePath]), [['conn_hdmi', 'A', 'male', 1, null]]);
+  assert.notEqual(unit.ends[0]?.id, original.ends[0]?.id);
+  const remaining = getItemDetails(db, original.id)!;
+  assert.equal(remaining.quantity, 4);
+  assert.equal(remaining.status, 'working');
+  assert.equal(remaining.inventoryCode, original.inventoryCode);
+  assert.equal(remaining.imagePath, original.imagePath);
+  assert.equal(remaining.faultDescription, original.faultDescription);
+  assert.equal(listAvailableAssets(db, original.name)[0]?.available, 1);
+  assert.equal(listLoans(db, { offset: 0, status: 'active' }).records[0]?.id, loan.id);
+  assert.equal(listLoans(db, { offset: 0, status: 'active' }).records[0]?.itemId, original.id);
+  assert.equal(listInventory(db, { ...defaultInventory, text: original.name }).rows.reduce((n, row) => n + row.quantity, 0), 5);
+  const audit = listAudit(db, { offset: 0, entity: 'item' }).records.find(entry => entry.action === 'split_unit');
+  assert.equal(audit?.entityId, original.id);
+  assert.deepEqual(audit.details, { previousQuantity: 5, quantity: 4, splitItemId: unit.id, splitCode: unit.inventoryCode, splitStatus: 'faulty' });
+  assert.throws(() => splitStockUnit(db, request), /تغيّرت/);
+  assert.equal(getItemDetails(db, original.id)?.quantity, 4);
+});
+
+test('rejects invalid splits and rolls back an interrupted split completely', (t) => {
+  const { db, dir } = fixture(t);
+  const original = saveItem(db, dir, parseItemDraft({ ...emptyItem, name: 'مواد فحص', quantity: 2 }));
+  const request = { id: original.id, revision: original.revision, faultDescription: 'فحص', condition: 'needs_check' } as const;
+  assert.throws(() => parseStockSplit({ ...request, faultDescription: ' ' }));
+  assert.throws(() => parseStockSplit({ ...request, condition: 'working' }));
+  assert.throws(() => parseStockSplit({ ...request, faultDescription: 'a'.repeat(1201) }));
+  checkoutAsset(db, { itemId: original.id, quantity: 2, borrowerName: 'مختبر', destination: 'قسم مختبر', expectedReturn: null, notes: '' });
+  assert.throws(() => splitStockUnit(db, request), /معارة/);
+  const pending = saveItem(db, dir, parseItemDraft({ ...emptyItem, name: 'مادة للفحص قبل الفصل', quantity: 1 }));
+  assert.throws(() => splitStockUnit(db, { ...request, id: pending.id, revision: pending.revision }), /تعديل المادة/);
+  const second = saveItem(db, dir, parseItemDraft({ ...emptyItem, name: 'تجربة التراجع', quantity: 2 }));
+  const before = listAudit(db, { offset: 0, entity: 'item' }).records;
+  db.exec("CREATE TRIGGER test_rollback BEFORE INSERT ON item_fault_details BEGIN SELECT RAISE(ABORT, 'fixture failure'); END");
+  assert.throws(() => splitStockUnit(db, { ...request, id: second.id, revision: second.revision }), /fixture failure/);
+  assert.deepEqual(getItemDetails(db, second.id), second);
+  assert.equal(listInventory(db, { ...defaultInventory, text: second.name }).rows.length, 1);
+  assert.deepEqual(listAudit(db, { offset: 0, entity: 'item' }).records, before);
 });

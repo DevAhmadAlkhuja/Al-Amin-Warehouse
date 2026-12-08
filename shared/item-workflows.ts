@@ -60,6 +60,13 @@ export interface ConnectorDraft {
   femalePhoto: MediaChange;
 }
 
+export interface StockSplitRequest {
+  id: string;
+  revision: string;
+  condition: 'faulty' | 'needs_check';
+  faultDescription: string;
+}
+
 export type LabelFormat = 'a4' | 'thermal';
 export interface LabelRequest { id: string; format: LabelFormat; copies: number }
 
@@ -156,6 +163,15 @@ export function parseConnectorDraft(input: unknown): ConnectorDraft {
     hasMale: x.hasMale, hasFemale: x.hasFemale,
     malePhoto: x.hasMale ? media(x.malePhoto) : keepMedia,
     femalePhoto: x.hasFemale ? media(x.femalePhoto) : keepMedia,
+  };
+}
+
+export function parseStockSplit(raw: unknown): StockSplitRequest {
+  const x = object(raw);
+  return {
+    id: parseItemId(x.id), revision: parseItemId(x.revision),
+    condition: choice(x.condition, ['faulty', 'needs_check']),
+    faultDescription: word(x.faultDescription, 1200, true),
   };
 }
 

@@ -151,11 +151,11 @@ test('built desktop window renders RTL and runs inventory workflows offline thro
       await window.api.accounts.signOut();
       const session = await window.api.accounts.signIn(fixture);
       const failures = await Promise.allSettled([
-        window.api.items.save({}), window.api.room.save({}), window.api.backups.restore(), window.api.custody.checkout({}),
+        window.api.items.save({}), window.api.items.splitStockUnit({}), window.api.room.save({}), window.api.backups.restore(), window.api.custody.checkout({}),
       ]);
       return { role: session.user.role, denied: failures.map(result => result.status === 'rejected' && String(result.reason).includes('صلاحيات')) };
     });
-    assert.deepEqual(roles, { role: 'viewer', denied: [true, true, true, true] });
+    assert.deepEqual(roles, { role: 'viewer', denied: [true, true, true, true, true] });
     await window.reload();
     await window.getByText('قاعدة البيانات المحلية جاهزة').waitFor();
     assert.equal(await window.getByRole('navigation').getByRole('button', { name: 'إضافة مادة', exact: true }).count(), 0);
@@ -284,6 +284,37 @@ async function verifyItemWorkflow(desktop, window, profile) {
     }
   }, 'AL-AMIN:ITEM:' + encodeURIComponent(item.id));
   await window.getByRole('heading', { name, exact: true }).waitFor();
+
+  const splitLabel = 'فصل قطعة معطّلة أو للفحص';
+  await window.getByRole('button', { name: splitLabel }).click();
+  let dialog = window.getByRole('dialog', { name: 'فصل قطعة من المخزون' });
+  assert.equal(await dialog.getByRole('button', { name: 'فصل وحفظ القطعة' }).isEnabled(), false);
+  await dialog.getByRole('button', { name: 'إلغاء', exact: true }).click();
+  assert.equal(await window.evaluate(async id => (await window.api.items.details(id)).quantity, item.id), 7);
+  await window.getByRole('button', { name: splitLabel }).click();
+  dialog = window.getByRole('dialog', { name: 'فصل قطعة من المخزون' });
+  await dialog.getByLabel('حالة القطعة').selectOption('needs_check');
+  const fault = 'فحص قطعة واحدة بسبب صوت متقطع';
+  await dialog.getByLabel('وصف العطل أو سبب الفحص').fill(fault);
+  await dialog.getByRole('button', { name: 'فصل وحفظ القطعة' }).click();
+  await window.getByText(fault, { exact: true }).waitFor();
+  assert.equal(await window.getByRole('button', { name: splitLabel }).count(), 0);
+  const stock = await window.evaluate(async ({ id, name }) => {
+    const original = await window.api.items.details(id);
+    const rows = (await window.api.items.list({ text: name })).rows;
+    const split = rows.find(row => row.id !== id);
+    const report = await window.api.reports.previewInventory({ text: name, includeFaultDescriptions: true });
+    const audit = (await window.api.audit.list({ offset: 0, entity: 'item' })).records.find(entry => entry.action === 'split_unit');
+    return { original, split, report, audit };
+  }, { id: item.id, name });
+  assert.equal(stock.original.quantity, 6);
+  assert.equal(stock.original.inventoryCode, 'TEST-PHASE-3');
+  assert.equal(stock.split.quantity, 1);
+  assert.equal(stock.split.status, 'needs_check');
+  assert.equal(stock.audit.actorName, 'مدير الاختبار');
+  assert.equal(stock.audit.details.splitCode, stock.split.inventoryCode);
+  assert.deepEqual(stock.report.rows.filter(row => row.name === name).map(row => row.quantity).sort(), [1, 6]);
+  assert.equal(stock.report.rows.find(row => row.code === stock.split.inventoryCode).faultDescription, fault);
 }
 
 async function verifyCableQuickPick(window) {

@@ -1,9 +1,9 @@
 import { useLocalUser } from '../accounts/AccountsScreen';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftRight, Box, Camera, ChevronRight, Edit3, FileDown, MapPin, QrCode, ZoomIn } from 'lucide-react';
+import { ArrowLeftRight, Box, Camera, ChevronRight, Edit3, FileDown, MapPin, QrCode, Scissors, ZoomIn } from 'lucide-react';
 import type { ConnectorSearchHit } from '../../../shared/ipc';
-import type { ItemDetails as Details, LabelFormat } from '../../../shared/item-workflows';
+import type { ItemDetails as Details, LabelFormat, StockSplitRequest } from '../../../shared/item-workflows';
 import { Modal } from '../../components/Modal';
 import { StatusBadge } from '../../components/StatusBadge';
 import { messageOf, useMedia } from '../../components/itemMedia';
@@ -62,6 +62,47 @@ function LabelDialog({ item, onClose }: { item: Details; onClose: () => void }) 
   </Modal>;
 }
 
+function SplitStockDialog({ item, onClose, onSplit }: {
+  item: Details; onClose: () => void; onSplit: (unit: Details) => void;
+}) {
+  const [condition, setCondition] = useState<StockSplitRequest['condition']>('faulty');
+  const [faultDescription, setFaultDescription] = useState('');
+  const [revision] = useState(item.revision);
+  const split = useMutation({
+    mutationFn: () => window.api.items.splitStockUnit({ id: item.id, revision, condition, faultDescription }),
+    onSuccess: onSplit,
+  });
+  const close = () => { if (!split.isPending) onClose(); };
+  return <Modal title="فصل قطعة من المخزون" onClose={close}>
+    <form className="label-dialog-body" onSubmit={(event) => {
+      event.preventDefault();
+      if (!split.isPending && faultDescription.trim()) split.mutate();
+    }}>
+      <p>تصير الكمية في السجل الحالي <strong>{numberFormat.format(item.quantity - 1)}</strong> بدل{' '}
+        <strong>{numberFormat.format(item.quantity)}</strong>. تُسجّل القطعة بنفس الموقع وبرمز جرد جديد.</p>
+      <p>لا تتغيّر الإعارات ولا يُنسخ الرقم التسلسلي أو الصور إلى القطعة الجديدة.</p>
+      <div className="form-row">
+        <label>حالة القطعة<select value={condition} disabled={split.isPending} onChange={(event) =>
+          setCondition(event.currentTarget.value === 'needs_check' ? 'needs_check' : 'faulty')}>
+          <option value="faulty">متعطّلة</option><option value="needs_check">بحاجة لفحص</option>
+        </select></label>
+      </div>
+      <div className="form-row">
+        <label>وصف العطل أو سبب الفحص<textarea maxLength={1200} required rows={3}
+          value={faultDescription} disabled={split.isPending} onChange={(event) => setFaultDescription(event.currentTarget.value)} />
+        </label>
+      </div>
+      {split.isError && <p className="form-error" role="alert">{messageOf(split.error, 'تعذّر فصل القطعة.')}</p>}
+      <div className="form-actions">
+        <button type="button" className="button secondary-button" disabled={split.isPending} onClick={close}>إلغاء</button>
+        <button type="submit" className="button primary-button" disabled={split.isPending || !faultDescription.trim()}>
+          {split.isPending ? 'جارٍ فصل القطعة…' : 'فصل وحفظ القطعة'}
+        </button>
+      </div>
+    </form>
+  </Modal>;
+}
+
 function ItemRecord({ item }: { item: Details }) {
   const openInventory = useInventoryUi(state => state.openInventory);
   const canWrite = useLocalUser()?.role !== 'viewer';
@@ -79,6 +120,8 @@ function ItemRecord({ item }: { item: Details }) {
   const photo = useMedia(item.imagePath);
   const [zoom, setZoom] = useState<{ title: string; url: string } | null>(null);
   const [showLabel, setShowLabel] = useState(false);
+  const [showSplit, setShowSplit] = useState(false);
+  const openItem = useInventoryUi(state => state.openItem);
   const locations = useQuery({ queryKey: ['locations'], queryFn: () => window.api.locations.list() });
   const byLocation = useMemo(() => new Map(locations.data?.map(location => [location.id, location])), [locations.data]);
   const byConnector = useConnectorsById(item.ends.map(end => end.connectorId));
@@ -132,6 +175,10 @@ function ItemRecord({ item }: { item: Details }) {
             <div><dt>الكمية</dt><dd>{numberFormat.format(item.quantity)} قطعة</dd></div>
             {properties.map(([label, value]) => <div key={label}><dt>{label}</dt><dd><bdi>{value}</bdi></dd></div>)}
           </dl>
+          {canWrite && item.status === 'working' && item.quantity > 1 &&
+            <button type="button" className="button secondary-button" onClick={() => setShowSplit(true)}>
+              <Scissors size={16} aria-hidden /> فصل قطعة معطّلة أو للفحص
+            </button>}
         </section>
         <section className="panel">
           <div className="panel-heading"><h2><MapPin size={18} aria-hidden /> الموقع والتخزين</h2></div>
@@ -150,6 +197,12 @@ function ItemRecord({ item }: { item: Details }) {
     {zoom && <Modal title={zoom.title} className="macro-dialog" onClose={() => setZoom(null)}>
       <img className="enlarged-photo" src={zoom.url} alt={zoom.title} />
     </Modal>}
+    {showSplit && <SplitStockDialog item={item} onClose={() => setShowSplit(false)} onSplit={unit => {
+      setShowSplit(false);
+      cache.setQueryData(['item', unit.id], unit);
+      void cache.invalidateQueries();
+      openItem(unit.id);
+    }} />}
     {showLabel && <LabelDialog item={item} onClose={() => setShowLabel(false)} />}
   </>;
 }
@@ -161,5 +214,5 @@ export function ItemDetailsRoute({ id }: { id: string }) {
   if (!query.data || query.isError) return <div className="panel inline-error" role="alert">
     تعذّر العثور على المادة. <button className="text-button" type="button" onClick={() => openInventory()}>العودة إلى الجرد</button>
   </div>;
-  return <ItemRecord item={query.data} />;
+  return <ItemRecord key={id} item={query.data} />;
 }
