@@ -2,21 +2,16 @@ const assert = require('node:assert/strict');
 const { existsSync, mkdtempSync, readFileSync, rmSync } = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { tmpdir } = require('node:os');
-const { join, resolve } = require('node:path');
+const { join } = require('node:path');
 const test = require('node:test');
 const Excel = require('exceljs');
-const { _electron: electron } = require('playwright');
+const { launchDesktop } = require('./launch-desktop.cjs');
 
 test('offline Reports screen exports actual Arabic A4 PDF and RTL Excel from SQLite filters', { timeout: 70_000 }, async () => {
   const profile = mkdtempSync(join(tmpdir(), 'warehouse-report-ui-'));
   let desktop;
   try {
-    desktop = await electron.launch({
-      executablePath: require('electron'),
-      args: [`--user-data-dir=${profile}`, ...(process.platform === 'linux' && !process.env.DISPLAY
-        ? ['--ozone-platform=headless'] : []), resolve(process.env.IT_INVENTORY_TEST_APP || '.')],
-      chromiumSandbox: process.env.IT_INVENTORY_TEST_NO_SANDBOX !== '1',
-    });
+    desktop = await launchDesktop(profile, [], process.platform === 'linux' && !process.env.DISPLAY);
     const window = await desktop.firstWindow();
     await window.evaluate(() => window.api.accounts.setup({
       name: 'مدير الاختبار', username: 'fixture-admin', password: 'only-fixture-password-42',

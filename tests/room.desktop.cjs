@@ -1,9 +1,9 @@
 const assert = require('node:assert/strict');
 const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
-const { join, resolve } = require('node:path');
+const { join } = require('node:path');
 const test = require('node:test');
-const { _electron: electron } = require('playwright');
+const { launchDesktop } = require('./launch-desktop.cjs');
 
 test('offline room editor and inspector persist data through the installed Electron bridge', { timeout: 90000 }, async () => {
   const profile = mkdtempSync(join(tmpdir(), 'warehouse-room-desktop-'));
@@ -15,12 +15,7 @@ test('offline room editor and inspector persist data through the installed Elect
   }));
   let desktop;
   try {
-    desktop = await electron.launch({
-      executablePath: require('electron'),
-      args: [`--user-data-dir=${profile}`, '--enable-unsafe-swiftshader',
-        ...(process.env.IT_INVENTORY_TEST_HEADLESS === '1' ? ['--ozone-platform=headless'] : []), resolve('.')],
-      chromiumSandbox: process.env.IT_INVENTORY_TEST_NO_SANDBOX !== '1',
-    });
+    desktop = await launchDesktop(profile, ['--enable-unsafe-swiftshader']);
     const window = await desktop.firstWindow();
     await window.evaluate(async () => window.api.accounts.setup({
       name: 'مدير الاختبار', username: 'fixture-admin', password: 'only-fixture-password-42',
