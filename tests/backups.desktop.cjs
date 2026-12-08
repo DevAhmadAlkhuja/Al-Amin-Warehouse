@@ -1,19 +1,15 @@
 const assert = require('node:assert/strict');
 const { existsSync, mkdtempSync, readdirSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
-const { join, resolve } = require('node:path');
+const { join } = require('node:path');
 const test = require('node:test');
-const { _electron: electron } = require('playwright');
+const { launchDesktop } = require('./launch-desktop.cjs');
 
 test('offline desktop confirms restoration, reloads the snapshot, and retains the former data', { timeout: 80_000 }, async () => {
   const profile = mkdtempSync(join(tmpdir(), 'al-amin-backup-desktop-'));
   const archive = join(profile, 'backup.zip');
   let session;
-  const launch = () => electron.launch({
-    executablePath: require('electron'),
-    args: [`--user-data-dir=${profile}`, ...(process.env.IT_INVENTORY_TEST_HEADLESS === '1' ? ['--ozone-platform=headless'] : []), resolve('.')],
-    chromiumSandbox: process.env.IT_INVENTORY_TEST_NO_SANDBOX !== '1',
-  });
+  const launch = () => launchDesktop(profile);
 
   try {
     session = await launch();

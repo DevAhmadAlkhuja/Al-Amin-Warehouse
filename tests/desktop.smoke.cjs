@@ -2,21 +2,17 @@ const assert = require('node:assert/strict');
 const { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { tmpdir } = require('node:os');
-const { join, resolve, relative, isAbsolute } = require('node:path');
+const { join, relative, isAbsolute } = require('node:path');
 const test = require('node:test');
-const { _electron: electron } = require('playwright');
+const { launchDesktop } = require('./launch-desktop.cjs');
 const { verifyCustodyWorkflow } = require('./custody.desktop.cjs');
 
-test('built desktop window renders RTL and runs inventory workflows offline through the sandboxed bridge', { timeout: 120_000 }, async () => {
+test('built desktop window renders RTL and runs inventory workflows offline through the sandboxed bridge', { timeout: 180_000 }, async () => {
   const profile = mkdtempSync(join(tmpdir(), 'it-inventory-desktop-'));
   let desktop;
   const camera = process.env.IT_INVENTORY_TEST_CAMERA === '1' ? ['--use-fake-device-for-media-stream'] : [];
   try {
-    desktop = await electron.launch({
-      executablePath: require('electron'),
-      args: [`--user-data-dir=${profile}`, ...camera, ...(process.env.IT_INVENTORY_TEST_HEADLESS === '1' ? ['--ozone-platform=headless'] : []), resolve('.')],
-      chromiumSandbox: process.env.IT_INVENTORY_TEST_NO_SANDBOX !== '1',
-    });
+    desktop = await launchDesktop(profile, camera);
     const window = await desktop.firstWindow();
     await window.getByRole('heading', { name: 'إنشاء حساب المدير' }).waitFor();
     await window.getByLabel('الاسم الكامل').fill('مدير الاختبار');

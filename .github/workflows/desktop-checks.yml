@@ -34,3 +34,32 @@ jobs:
         run: npx --no-install electron-builder --linux AppImage --x64
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+  installed-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run setup:electron
+      - run: npm run dist:windows
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Install the built NSIS package in a temporary directory
+        shell: pwsh
+        run: |
+          $artifacts = @(Get-ChildItem -LiteralPath 'dist' -Filter 'it-inventory-desktop-*-x64.exe' -File)
+          if ($artifacts.Count -ne 1) { throw 'Expected exactly one Windows installer.' }
+          $dir = Join-Path $env:RUNNER_TEMP 'al-amin-installed-test'
+          $installer = Start-Process -FilePath $artifacts[0].FullName -ArgumentList "/S /D=$dir" -Wait -PassThru
+          if ($installer.ExitCode -ne 0) { throw "Installer exit code: $($installer.ExitCode)" }
+          $app = Join-Path $dir 'al-amin-warehouse.exe'
+          if (!(Test-Path -LiteralPath $app -PathType Leaf)) { throw 'Installed application not found.' }
+          "IT_INVENTORY_TEST_PACKAGED_EXE=$app" >> $env:GITHUB_ENV
+      - name: Test the installed app on disposable offline profiles
+        run: npm run test:desktop
+        env:
+          IT_INVENTORY_TEST_CUTOUT: '1'
