@@ -13,12 +13,22 @@ export interface Seeds {
   loansAuditMigration?: string;
 }
 
-const databaseVersion = 3;
+const databaseVersion = 4;
 
 const itemFaultMigration = `
   CREATE TABLE item_fault_details (
     item_id TEXT PRIMARY KEY NOT NULL REFERENCES items(id) ON DELETE CASCADE,
     description TEXT NOT NULL CHECK(length(trim(description)) BETWEEN 1 AND 1200)
+  ) WITHOUT ROWID;
+`;
+
+const loanInspectionMigration = `
+  CREATE TABLE loan_return_inspections (
+    loan_id TEXT PRIMARY KEY NOT NULL REFERENCES loans(id) ON DELETE CASCADE,
+    description TEXT NOT NULL CHECK(length(trim(description)) BETWEEN 1 AND 1200),
+    target_item_id TEXT REFERENCES items(id) ON DELETE SET NULL,
+    target_code TEXT CHECK(target_code IS NULL OR length(target_code) BETWEEN 1 AND 64),
+    CHECK(target_item_id IS NULL OR target_code IS NOT NULL)
   ) WITHOUT ROWID;
 `;
 
@@ -92,28 +102,36 @@ export function initializeDatabase(dataDirectory: string, seeds: Seeds): Databas
     );
 
     db.transaction(() => {
-      const currentVersion = db.pragma('user_version', { simple: true });
-      if (currentVersion === databaseVersion) {
+      const installedVersion = db.pragma('user_version', { simple: true });
+      if (installedVersion === databaseVersion) {
         return;
       }
-      if (currentVersion !== 0 && currentVersion !== 1 && currentVersion !== 2) {
-        throw new Error(`Unsupported SQLite schema version: ${currentVersion}`);
+      if (installedVersion !== 0 && installedVersion !== 1 && installedVersion !== 2 && installedVersion !== 3) {
+        throw new Error(`Unsupported SQLite schema version: ${installedVersion}`);
       }
+      let currentVersion = installedVersion;
 
       if (currentVersion === 0) {
         db.exec(seeds.schema);
         seedConnectors(db, seeds.connectorCatalog);
         db.exec(seeds.searchMigration);
         db.pragma('user_version = 1');
+        currentVersion = 1;
       }
       if (currentVersion < 2 && seeds.loansAuditMigration) {
         db.exec(seeds.loansAuditMigration);
         db.pragma('user_version = 2');
+        currentVersion = 2;
       }
-      if (currentVersion === 2 || seeds.loansAuditMigration) {
+      if (currentVersion === 2) {
         db.exec(itemFaultMigration);
         seedConnectors(db, seeds.connectorCatalog);
         db.pragma('user_version = 3');
+        currentVersion = 3;
+      }
+      if (currentVersion === 3) {
+        db.exec(loanInspectionMigration);
+        db.pragma('user_version = 4');
       }
     }).immediate();
 

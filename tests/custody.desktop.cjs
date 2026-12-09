@@ -41,6 +41,49 @@ async function verifyCustodyWorkflow(window) {
   await window.getByLabel('نوع السجل').selectOption('loan');
   await window.getByRole('row').filter({hasText: name}).getByText('إرجاع عهدة', { exact: true }).waitFor();
   await window.getByRole('row').filter({hasText: name}).getByText('تسليم عهدة', { exact: true }).waitFor();
+
+  const firstBorrower = 'مرتجع اختبار العطل';
+  const secondBorrower = 'عهدة اختبار ما زالت مفتوحة';
+  const pair = await window.evaluate(async ([id, firstBorrower, secondBorrower]) => {
+    const draft = { itemId: id, quantity: 1, destination: 'قسم اختباري', notes: '', expectedReturn: null };
+    return [
+      await window.api.custody.checkout({ ...draft, borrowerName: firstBorrower }),
+      await window.api.custody.checkout({ ...draft, borrowerName: secondBorrower }),
+    ];
+  }, [selected, firstBorrower, secondBorrower]);
+  await navigation.getByRole('button', { name: 'العهد والإعارات', exact: true }).click();
+  await window.getByLabel('عرض', { exact: true }).selectOption('active');
+  await window.getByRole('row').filter({ hasText: firstBorrower }).getByRole('button', { name: 'إرجاع', exact: true }).click();
+  const returnDialog = window.getByRole('dialog', { name: 'إرجاع العهدة' });
+  await returnDialog.getByLabel('حالة الوحدات المستردة').selectOption('faulty');
+  assert.equal(await returnDialog.getByRole('button', { name: 'تأكيد الإرجاع' }).isEnabled(), false);
+  const marker = 'اختبار انقطاع الإشارة عند الإرجاع';
+  await returnDialog.getByLabel('وصف العطل أو سبب الفحص').fill(marker);
+  await returnDialog.getByRole('button', { name: 'تأكيد الإرجاع' }).click();
+  await window.getByRole('status').getByText('سُجل الإرجاع وعُزلت القطعة من دون تغيير حالة البقية.').waitFor();
+  await window.reload();
+  await window.getByText('قاعدة البيانات المحلية جاهزة').waitFor();
+  await navigation.getByRole('button', { name: 'العهد والإعارات', exact: true }).click();
+  await window.getByRole('row').filter({ hasText: secondBorrower }).waitFor();
+  await window.getByLabel('عرض', { exact: true }).selectOption('returned');
+  const returnedRow = window.getByRole('row').filter({ hasText: firstBorrower });
+  await returnedRow.getByText('وصف الاستلام', { exact: true }).click();
+  await returnedRow.getByText(marker, { exact: true }).waitFor();
+
+  const outcome = await window.evaluate(async ([first, second, name]) => ({
+    active: (await window.api.custody.list({ offset: 0, status: 'active' })).records.find(x => x.id === second),
+    returned: (await window.api.custody.list({ offset: 0, status: 'returned' })).records.find(x => x.id === first),
+    available: (await window.api.custody.available('TEST-PHASE-3'))[0],
+    report: await window.api.reports.previewInventory({ text: name, includeFaultDescriptions: true }),
+    audit: (await window.api.audit.list({ offset: 0, entity: 'loan' })).records.find(x => x.action === 'return_inspection'),
+  }), [pair[0].id, pair[1].id, name]);
+  assert.equal(outcome.active.itemId, selected);
+  assert.equal(outcome.returned.itemId, selected);
+  assert.equal(outcome.available.total, 5);
+  assert.equal(outcome.available.available, 4);
+  assert.equal(outcome.report.totalQuantity, 7);
+  assert.equal(outcome.report.rows.find(x => x.code === outcome.returned.returnItemCode)?.faultDescription, marker);
+  assert.equal(outcome.audit.details.returnedItemCode, outcome.returned.returnItemCode);
 }
 
 module.exports = { verifyCustodyWorkflow };

@@ -25,8 +25,8 @@ export function LoansScreen() {
     setCreating(false);
     setReturning(null);
     setOffset(0);
-    for (const key of [['custody'], ['custody-assets'], ['audit'], ['inventory'], ['overview'], ['item']]) {
-      void cache.invalidateQueries({ queryKey: key });
+    for (const key of ['custody', 'custody-assets', 'audit', 'inventory', 'overview', 'item', 'reports', 'room-items', 'app']) {
+      void cache.invalidateQueries({ queryKey: [key] });
     }
   }
 
@@ -66,7 +66,14 @@ export function LoansScreen() {
                   : loan.expectedReturn ? <><small className={loan.expectedReturn < localDateKey() ? 'custody-overdue' : undefined}>
                       {loan.expectedReturn < localDateKey() ? 'متأخرة' : 'متوقع'}</small>{onlyDate(loan.expectedReturn)}</>
                     : 'عهدة مفتوحة'}</td>
-                <td>{loan.returnCondition ? <StatusBadge status={loan.returnCondition} />
+                <td>{loan.returnCondition ? <>
+                  <StatusBadge status={loan.returnCondition} />
+                  {loan.returnItemCode && <small>رمز القطعة: <bdi>{loan.returnItemCode}</bdi></small>}
+                  {loan.returnFaultDescription && <details className="return-fault">
+                    <summary>وصف الاستلام</summary>
+                    <p>{loan.returnFaultDescription}</p>
+                  </details>}
+                </>
                   : loan.returnedAt ? 'تم الإرجاع' : <button className="button secondary-button" type="button" onClick={() => {
                     setFeedback(''); setReturning(loan);
                   }}><ArchiveRestore size={16} aria-hidden /> إرجاع</button>}</td>
@@ -75,8 +82,12 @@ export function LoansScreen() {
       <Pager offset={offset} hasMore={result.data?.hasMore ?? false} update={setOffset} />
     </div>
     {creating && <CheckoutForm close={() => setCreating(false)} complete={() => update('سُجلت الإعارة وحُجزت الكمية.')} />}
-    {returning && <ReturnForm loan={returning} close={() => setReturning(null)} complete={(condition) =>
-      update(condition === 'working' ? 'سُجل إرجاع العهدة.' : 'سُجل الإرجاع. افحص المادة في الجرد قبل إعارتها مجدداً.')} />}
+    {returning && <ReturnForm loan={returning} close={() => setReturning(null)} complete={(record) =>
+      update(record.returnCondition === 'working' ? 'سُجل إرجاع العهدة.'
+        : record.returnItemCode && record.returnItemCode !== record.inventoryCode
+          ? 'سُجل الإرجاع وعُزلت القطعة من دون تغيير حالة البقية.'
+          : record.returnItemCode ? 'سُجل الإرجاع وحالة القطعة.'
+            : 'سُجل الإرجاع. تبقى دفعة المادة خارج الإعارة لحين الفحص.')} />}
   </section>;
 }
 
@@ -147,31 +158,42 @@ function CheckoutForm({ close, complete }: { close: () => void; complete: () => 
   </Modal>;
 }
 
-function ReturnForm({loan,close,complete}: {loan: LoanRecord;close: () => void;complete: (condition: ItemStatus) => void}) {
+function ReturnForm({loan,close,complete}: {loan: LoanRecord;close: () => void;complete: (record: LoanRecord) => void}) {
   const [condition, setCondition] = useState<ItemStatus | ''>('');
-  const save = useMutation({mutationFn: (draft: ReturnDraft) => window.api.custody.return(draft),
-    onSuccess: (_record,draft) => complete(draft.condition)});
+  const [faultDescription, setFaultDescription] = useState('');
+  const needsInspection = condition === 'faulty' || condition === 'needs_check';
+  const save = useMutation({mutationFn: (draft: ReturnDraft) => window.api.custody.return(draft), onSuccess: complete});
   return <Modal title="إرجاع العهدة" onClose={() => {if (!save.isPending) close();}}>
     <p>{loan.itemName} · {custodyNumbers.format(loan.quantity)} وحدة · {loan.borrowerName}</p>
     <form className="custody-form" onSubmit={event => {
       event.preventDefault();
-      if (condition && !save.isPending) save.mutate({id:loan.id,condition});
+      if (save.isPending) return;
+      if (condition === 'working') save.mutate({id:loan.id,condition});
+      else if (needsInspection && faultDescription.trim()) save.mutate({id:loan.id,condition,faultDescription});
     }}>
       <label className="custody-field custody-wide">حالة الوحدات المستردة
-        <select required value={condition} onChange={event => setCondition(event.currentTarget.value as ItemStatus | '')}>
+        <select required disabled={save.isPending} value={condition} onChange={event => setCondition(event.currentTarget.value as ItemStatus | '')}>
           <option value="">اختر حالة الاستلام</option>
           <option value="working">تعمل</option>
           <option value="needs_check">تحتاج فحصاً</option>
           <option value="faulty">معطّلة</option>
         </select>
       </label>
-      {condition && condition !== 'working' && <p className="custody-wide">
-        لن تكون المادة متاحة لإعارة جديدة حتى تتأكد من حالتها في الجرد.
-      </p>}
+      {needsInspection && <>
+        <label className="custody-field custody-wide">وصف العطل أو سبب الفحص
+          <textarea required maxLength={1200} rows={3} value={faultDescription} disabled={save.isPending}
+            onChange={event => setFaultDescription(event.currentTarget.value)} />
+        </label>
+        <p className="custody-wide">
+          {loan.quantity > 1 ? 'تبقى الدفعة خارج الإعارة لحين الفحص، لأن هذا الإرجاع يشمل أكثر من قطعة.'
+            : 'لن تُعار القطعة المستردة قبل فحصها. إذا كانت من دفعة شغّالة، تبقى بقية القطع متاحة حسب الإعارات.'}
+        </p>
+      </>}
       {save.isError && <p className="inline-error custody-wide" role="alert">{messageOf(save.error, "تعذّر حفظ العملية.")}</p>}
       <div className="custody-actions custody-wide">
         <button className="button secondary-button" type="button" disabled={save.isPending} onClick={close}>إلغاء</button>
-        <button className="button primary-button" type="submit" disabled={!condition || save.isPending}>تأكيد الإرجاع</button>
+        <button className="button primary-button" type="submit" disabled={!condition || save.isPending ||
+          (needsInspection && !faultDescription.trim())}>تأكيد الإرجاع</button>
       </div>
     </form>
   </Modal>;

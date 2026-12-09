@@ -120,12 +120,12 @@ test('upgrading a v2 inventory preserves records and adds exact connector choice
     JSON.parse(seeds.connectorCatalog).slice(0, 45),
   ) });
   db.prepare("INSERT INTO items (id, inventory_code, name, item_type, status, quantity, notes) VALUES ('old','OLD','مادة سابقة','cable','faulty',1,'ملاحظة مستقلة')").run();
-  db.exec('DROP TABLE item_fault_details; PRAGMA user_version=2;');
+  db.exec('DROP TABLE loan_return_inspections; DROP TABLE item_fault_details; PRAGMA user_version=2;');
   db.close();
 
   const upgraded = initializeDatabase(dir, seeds);
   try {
-    assert.equal(upgraded.pragma('user_version', { simple: true }), 3);
+    assert.equal(upgraded.pragma('user_version', { simple: true }), 4);
     const original = getItemDetails(upgraded, 'old')!;
     assert.equal(original.notes, 'ملاحظة مستقلة');
     assert.equal(original.faultDescription, '');

@@ -165,16 +165,19 @@ test('does not publish an export or stage a restore when final authorization is 
   } finally { db.close(); }
 });
 
-test('accepts a genuine version 2 backup and upgrades it only at restart', async t => {
-  const parent = mkdtempSync(join(tmpdir(), 'al-amin-v2-restore-'));
+for (const version of [2, 3]) test(`accepts an original version ${version} backup and upgrades it only at restart`, async t => {
+  const parent = mkdtempSync(join(tmpdir(), `al-amin-v${version}-restore-`));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const oldDir = join(parent, 'old');
   const currentDir = join(parent, 'current');
   const zip = join(parent, 'old.zip');
   const old = initializeDatabase(oldDir, seeds);
   try {
-    old.exec('DROP TABLE item_fault_details; PRAGMA user_version=2;');
+    old.exec('DROP TABLE loan_return_inspections;');
+    if (version === 2) old.exec('DROP TABLE item_fault_details;');
+    old.pragma(`user_version = ${version}`);
     old.prepare("INSERT INTO items (id, inventory_code, name, item_type, status, quantity) VALUES ('old','OLD','مادة سابقة','cable','faulty',1)").run();
+    if (version === 3) old.prepare('INSERT INTO item_fault_details(item_id,description) VALUES (?,?)').run('old','عطل سابق');
     await createBackup(old, oldDir, zip);
   } finally { old.close(); }
   const current = initializeDatabase(currentDir, seeds);
@@ -184,9 +187,9 @@ test('accepts a genuine version 2 backup and upgrades it only at restart', async
   } finally { current.close(); }
   const restored = openWithPendingRestore(currentDir, () => initializeDatabase(currentDir, seeds));
   try {
-    assert.equal(restored.pragma('user_version', { simple: true }), 3);
+    assert.equal(restored.pragma('user_version', { simple: true }), 4);
     const item = getItemDetails(restored, 'old');
     assert.equal(item?.name, 'مادة سابقة');
-    assert.equal(item?.faultDescription, '');
+    assert.equal(item?.faultDescription, version === 3 ? 'عطل سابق' : '');
   } finally { restored.close(); }
 });

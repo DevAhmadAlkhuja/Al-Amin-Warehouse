@@ -33,6 +33,8 @@ export interface LoanRecord {
   expectedReturn: string | null;
   returnedAt: string | null;
   returnCondition: ItemStatus | null;
+  returnFaultDescription: string;
+  returnItemCode: string | null;
   notes: string;
 }
 export interface AuditEntry {
@@ -54,7 +56,9 @@ export interface CheckoutDraft {
   expectedReturn: string | null;
   notes: string;
 }
-export interface ReturnDraft { id: string; condition: ItemStatus }
+export type ReturnDraft =
+  | { id: string; condition: 'working' }
+  | { id: string; condition: 'needs_check' | 'faulty'; faultDescription: string };
 export interface CustodyApi {
   available(text: string): Promise<AvailableAsset[]>;
   list(request: PageRequest): Promise<CustodyPage<LoanRecord>>;
@@ -111,7 +115,9 @@ export function parseReturn(input: unknown): ReturnDraft {
   const data = object(input);
   const condition = itemStatuses.find(status => status === data.condition);
   if (!condition) return invalid();
-  return { id: id(data.id), condition };
+  const loanId = id(data.id);
+  if (condition === 'working') return { id: loanId, condition };
+  return { id: loanId, condition, faultDescription: trimmed(data.faultDescription, 1, 1200) };
 }
 export function parseLoanRequest(input: unknown): PageRequest {
   const data = object(input);

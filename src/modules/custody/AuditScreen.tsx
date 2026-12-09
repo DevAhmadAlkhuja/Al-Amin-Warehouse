@@ -11,7 +11,7 @@ const entities = {
 } satisfies Record<AuditRequest['entity'],string>;
 const actions = {
   split_unit: 'فصل قطعة من المخزون', create: 'إضافة', update: 'تعديل', archive: 'أرشفة', checkout: 'تسليم عهدة',
-  return: 'إرجاع عهدة', layout_update: 'تعديل المخطط', import: 'استيراد مخطط', backup: 'نسخ احتياطي', restore: 'استعادة نسخة',
+  return: 'إرجاع عهدة', return_inspection: 'تسجيل فحص العهدة', layout_update: 'تعديل المخطط', import: 'استيراد مخطط', backup: 'نسخ احتياطي', restore: 'استعادة نسخة',
 } as const;
 const conditions = { working: 'تعمل', needs_check: 'تحتاج فحصاً', faulty: 'معطّلة' } as const;
 
@@ -34,6 +34,9 @@ function detailsFor(entry: AuditEntry): string {
   if (typeof values.splitCode === 'string') {
     const condition = getLabel(conditions, values.splitStatus);
     descriptions.push(`رمز القطعة المفصولة: ${values.splitCode}${condition ? ` (${condition})` : ''}`);
+  }
+  if (typeof values.returnedItemCode === 'string') {
+    descriptions.push(`رمز القطعة المستردة: ${values.returnedItemCode}`);
   }
   return descriptions.join(' · ') || '—';
 }

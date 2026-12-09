@@ -74,8 +74,11 @@ function validatePayload(directory: string, schema: ReturnType<typeof readSchema
   try {
     database.pragma('trusted_schema = OFF');
     const received = readSchema(database);
-    const expected = schema.version === 3 && received.version === 2
-      ? { ...schema, version: 2, schema: schema.schema.filter(row => row.tbl_name !== 'item_fault_details') }
+    const isLegacy = (schema.version === 4 && (received.version === 2 || received.version === 3)) ||
+      (schema.version === 3 && received.version === 2);
+    const expected = isLegacy
+      ? { ...schema, version: received.version, schema: schema.schema.filter(row =>
+        row.tbl_name !== 'loan_return_inspections' && (received.version !== 2 || row.tbl_name !== 'item_fault_details')) }
       : schema;
     if (JSON.stringify(received) !== JSON.stringify(expected)) {
       throw new Error('نسخة الجرد من إصدار آخر أو مخطط قاعدة البيانات غير مطابق.');

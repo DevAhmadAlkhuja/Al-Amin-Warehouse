@@ -4,11 +4,14 @@ import type {
   AuditEntry, AuditRequest, AvailableAsset, CheckoutDraft, CustodyPage, LoanRecord, PageRequest, ReturnDraft,
 } from '../../shared/custody';
 import { normalizeArabic } from '../../src/utils/arabicNormalize';
+import { getItemDetails, splitStockUnit } from './item-workflows';
 import { custodyPageSize } from '../../shared/custody';
 const loanColumns = `SELECT l.id,l.item_id AS itemId,i.inventory_code AS inventoryCode,i.name AS itemName,l.quantity,
   l.borrower_name AS borrowerName,l.destination,l.checked_out_at AS checkedOutAt,l.expected_return AS expectedReturn,
-  l.returned_at AS returnedAt,l.return_condition AS returnCondition,coalesce(l.notes,'') AS notes
-  FROM loans l JOIN items i ON i.id=l.item_id`;
+  l.returned_at AS returnedAt,l.return_condition AS returnCondition,coalesce(l.notes,'') AS notes,
+  coalesce(r.description,'') AS returnFaultDescription,r.target_code AS returnItemCode
+  FROM loans l JOIN items i ON i.id=l.item_id
+  LEFT JOIN loan_return_inspections r ON r.loan_id=l.id`;
 
 export function listAvailableAssets(db: Database, text: string): AvailableAsset[] {
   return db.prepare<[{ search: string }], AvailableAsset>(`
@@ -68,18 +71,38 @@ export function returnAsset(db: Database, draft: ReturnDraft): LoanRecord {
     ).run(new Date().toISOString(), draft.condition, draft.id);
     if (!result.changes) throw new Error('العهدة غير موجودة أو تم إرجاعها سابقاً.');
     const loan = getLoan(db, draft.id);
-    if (draft.condition !== 'working') {
-      // A SKU may represent multiple units. Quarantine the batch for inspection without
-      // marking all its units faulty or releasing non-working units for checkout.
-      const current = db.prepare<[string], { updated_at: string }>(
-        "SELECT updated_at FROM items WHERE id=? AND status='working'",
-      ).get(loan.itemId);
-      if (current) {
-        const revision = new Date(Math.max(Date.now(), (Date.parse(current.updated_at) || 0) + 1)).toISOString();
-        db.prepare("UPDATE items SET status='needs_check',updated_at=? WHERE id=?").run(revision, loan.itemId);
-      }
+    if (draft.condition === 'working') return loan;
+
+    const current = getItemDetails(db, loan.itemId);
+    if (!current) throw new Error('مادة العهدة غير موجودة في الجرد.');
+    const revision = new Date(Math.max(Date.now(), (Date.parse(current.revision) || 0) + 1)).toISOString();
+    let target: { id: string; inventoryCode: string } | null = null;
+    if (loan.quantity === 1 && current.quantity > 1 && current.status === 'working') {
+      // The completed return has just released exactly one unit. The stock helper
+      // uses a nested savepoint on this connection; all writes roll back together.
+      target = splitStockUnit(db, {
+        id: current.id, revision: current.revision, condition: draft.condition, faultDescription: draft.faultDescription,
+      });
+    } else if (loan.quantity === 1 && current.quantity === 1) {
+      // A single, uniquely identified item keeps its QR and loan history.
+      const status = current.status === 'faulty' ? 'faulty' : draft.condition;
+      db.prepare('UPDATE items SET status=?,updated_at=? WHERE id=?').run(status, revision, current.id);
+      db.prepare(`INSERT INTO item_fault_details (item_id,description) VALUES (?,?)
+        ON CONFLICT(item_id) DO UPDATE SET description=excluded.description`).run(current.id, draft.faultDescription);
+      target = current;
+    } else if (current.status === 'working') {
+      // A return of multiple units cannot tell us which units are affected.
+      db.prepare("UPDATE items SET status='needs_check',updated_at=? WHERE id=?").run(revision, current.id);
     }
-    return loan;
+    db.prepare(`INSERT INTO loan_return_inspections (loan_id,description,target_item_id,target_code) VALUES (?,?,?,?)`)
+      .run(loan.id, draft.faultDescription, target?.id ?? null, target?.inventoryCode ?? null);
+    db.prepare(`INSERT INTO audit_logs (id,user_id,entity_type,entity_id,action,diff_json)
+      VALUES (?,inventory_actor(),'loan',?,'return_inspection',?)`)
+      .run(randomUUID(), loan.id, JSON.stringify({
+        quantity: loan.quantity, returnCondition: draft.condition,
+        ...(target ? { returnedItemId: target.id, returnedItemCode: target.inventoryCode } : {}),
+      }));
+    return getLoan(db, draft.id);
   }).immediate();
 }
 
